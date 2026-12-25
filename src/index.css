@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+/* Kingdom of Eelam national palette.
+   Deep green + burgundy form the main identity; gold is for contrast and key actions;
+   orange is a sparing supporting accent. Ivory/white backgrounds keep text readable. */
+@theme {
+  --color-royal-green: #006A44;
+  --color-royal-green-dark: #004D31;
+  --color-royal-green-deep: #00301E;
+  --color-royal-green-tint: #E7F1ED;
+  --color-royal-gold: #FFBE29;
+  --color-royal-gold-dark: #8A5A00;
+  --color-royal-gold-tint: #FFF6DF;
+  --color-royal-burgundy: #8D153A;
+  --color-royal-burgundy-dark: #640E28;
+  --color-royal-burgundy-tint: #F8E8ED;
+  --color-royal-orange: #EB7400;
+  --color-royal-orange-dark: #A34F00;
+  --color-royal-orange-tint: #FDF0E3;
+  --color-ivory: #FBF8F1;
+  --color-parchment: #F4EEE1;
+  --color-ink: #1C1A17;
+  --color-muted: #655F56;
+  --color-line: #E2DAC9;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-ivory text-ink font-sans antialiased;
+    min-height: 100vh;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-royal-gold);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-royal-gold);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-white shadow-[0_1px_2px_rgba(28,26,23,0.05),0_8px_24px_-18px_rgba(28,26,23,0.35)];
+  }
+  .card-header {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4;
+  }
+  .card-title {
+    @apply font-display text-lg font-bold text-royal-burgundy;
+  }
+  .btn,
+  .btn-primary,
+  .btn-gold,
+  .btn-burgundy,
+  .btn-outline,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-royal-green text-white hover:bg-royal-green-dark;
+  }
+  .btn-gold {
+    @apply bg-royal-gold text-ink shadow-[0_2px_0_#B8860B] hover:bg-[#FFCB52] active:translate-y-px active:shadow-none;
+  }
+  .btn-burgundy {
+    @apply bg-royal-burgundy text-white hover:bg-royal-burgundy-dark;
+  }
+  .btn-outline {
+    @apply border border-royal-green bg-white text-royal-green hover:bg-royal-green-tint;
+  }
+  .btn-ghost {
+    @apply text-royal-green hover:bg-royal-green-tint;
+  }
+  .btn-danger {
+    @apply border border-royal-burgundy bg-white text-royal-burgundy hover:bg-royal-burgundy-tint;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-royal-green focus:ring-2 focus:ring-royal-green/20 focus:outline-none;
+  }
+  .input-invalid {
+    @apply border-royal-burgundy focus:border-royal-burgundy focus:ring-royal-burgundy/20;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap;
+  }
+  .kicker {
+    @apply text-xs font-bold tracking-[0.18em] uppercase;
+  }
+  .table-wrap {
+    @apply overflow-x-auto;
+  }
+  .table-base {
+    @apply w-full min-w-[640px] border-collapse text-left text-sm;
+  }
+  .table-base thead th {
+    @apply border-b border-line bg-parchment/60 px-4 py-3 text-xs font-bold tracking-wider text-muted uppercase;
+  }
+  .table-base tbody td {
+    @apply border-b border-line/70 px-4 py-3 align-top;
+  }
+  .table-base tbody tr:hover {
+    @apply bg-royal-green-tint/40;
+  }
+  .prose-eelam p {
+    @apply mb-3 leading-relaxed text-ink/85;
+  }
+  .flag-frame {
+    @apply overflow-hidden rounded-md border border-royal-gold/70 bg-white shadow-sm;
+  }
+  .flag-img {
+    @apply block h-full w-full object-contain;
+  }
+  .hero-pattern {
+    background-color: var(--color-royal-burgundy);
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(255, 190, 41, 0.16) 0, transparent 32%),
+      radial-gradient(circle at 88% 82%, rgba(0, 106, 68, 0.35) 0, transparent 40%),
+      linear-gradient(135deg, #7A1232 0%, #8D153A 48%, #640E28 100%);
+  }
+  .gold-rule {
+    height: 3px;
+    background: linear-gradient(90deg, var(--color-royal-gold), rgba(255, 190, 41, 0.15));
+  }
+}

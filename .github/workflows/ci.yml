@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck (frontend + worker + tests)
+        run: npm run typecheck
+
+      - name: Integration tests (workerd, D1, R2, fake Discord)
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      # Optional deployment. To enable:
+      # 1. Add repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, D1: Edit)
+      #    and CLOUDFLARE_ACCOUNT_ID.
+      # 2. Uncomment the step below.
+      # - name: Deploy to Cloudflare Workers
+      #   if: github.ref == 'refs/heads/main'
+      #   uses: cloudflare/wrangler-action@v3
+      #   with:
+      #     apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      #     accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      #     command: deploy
