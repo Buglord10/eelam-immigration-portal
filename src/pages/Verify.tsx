@@ -63,7 +63,7 @@ export default function Verify() {
               <Flag className="h-11 w-auto" />
             </div>
             <div>
-              <p className="kicker text-royal-gold">Immigration and Citizenship Authority</p>
+              <p className="kicker text-royal-gold">Government of the Kingdom of Eelam</p>
               <h1 className="font-display text-2xl font-bold text-white">Document Verification</h1>
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function Verify() {
                 <div role="alert" className="rounded-lg border border-royal-burgundy/30 bg-royal-burgundy-tint px-5 py-5 text-royal-burgundy">
                   <p className="font-display text-lg font-bold">No document matches this code</p>
                   <p className="mt-1 text-sm">
-                    This code is not in the National Immigration Register. The document may be false, or the code was copied incorrectly. Check the code and try again.
+                    This code is not in the national register of official documents. The document may be false, or the code was copied incorrectly. Check the code and try again.
                   </p>
                 </div>
               )}
@@ -122,7 +122,7 @@ export default function Verify() {
                     </p>
                     <p className="mt-1 text-sm text-white/85">
                       {result.valid
-                        ? 'This document was issued by the Immigration and Citizenship Authority of the Kingdom of Eelam.'
+                        ? 'This document was issued by the Government of the Kingdom of Eelam.'
                         : `The register shows this document as ${result.status}. It no longer proves a current status.`}
                     </p>
                   </div>

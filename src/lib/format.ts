@@ -33,17 +33,54 @@ export const STATUS_META: Record<string, StatusMeta> = {
 export const STATUS_ORDER = ['draft', 'submitted', 'under_review', 'additional_info_required', 'approved', 'rejected', 'expired', 'withdrawn'];
 
 export const LEVEL_LABELS: Record<number, string> = {
-  1: 'Applicant',
-  2: 'Immigration Officer',
-  3: 'Senior Immigration Officer',
+  1: 'Citizen',
+  2: 'Officer',
+  3: 'Senior Officer',
   4: 'King / Super Administrator',
 };
 
 export const CATEGORY_LABELS: Record<string, string> = {
   citizenship: 'Citizenship',
-  visa: 'Visas and Permits',
+  visa: 'Visas and Work Permits',
   residency: 'Permanent Residency',
+  civil: 'Civil Registry',
+  business: 'Business and Trade',
+  land: 'Land and Property',
+  health: 'Health',
+  education: 'Education',
+  transport: 'Transport and Licensing',
 };
+
+export const CATEGORY_ORDER: string[] = [
+  'civil',
+  'business',
+  'land',
+  'health',
+  'education',
+  'transport',
+  'citizenship',
+  'visa',
+  'residency',
+];
+
+/** The public body that issues a service, used for display on service cards. */
+export const CATEGORY_AUTHORITY: Record<string, string> = {
+  citizenship: 'Immigration and Citizenship Authority',
+  visa: 'Immigration and Citizenship Authority',
+  residency: 'Immigration and Citizenship Authority',
+  civil: 'Civil Registry Office',
+  business: 'Ministry of Trade and Industry',
+  land: 'Land and Property Registry',
+  health: 'Ministry of Health',
+  education: 'Ministry of Education',
+  transport: 'Department of Transport and Licensing',
+};
+
+export function serviceAuthority(service: { category: string; authority?: string }): string {
+  const explicit = service.authority?.trim();
+  if (explicit) return explicit;
+  return CATEGORY_AUTHORITY[service.category] ?? 'Government of the Kingdom of Eelam';
+}
 
 export const EVENT_LABELS: Record<string, string> = {
   created: 'Application created',

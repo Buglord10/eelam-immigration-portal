@@ -14,6 +14,8 @@ export interface DocumentPayload {
   conditions: string[];
   issued_at: string;
   expires_at: string | null;
+  /** Public body that issued the document. Missing on older documents (immigration default). */
+  issuing_authority?: string | null;
   issued_by_title: string;
   verify_code: string;
   document_number: string;
@@ -57,10 +59,14 @@ export function renderDocumentHtml(env: Env, doc: DocumentRow, requestUrl?: URL)
     whiteColor: '#FFFFFF',
   }).replace('<svg', '<svg class="qr-svg" role="img" aria-label="Verification QR code"');
 
-  const isCertificate = doc.doc_type === 'citizenship_certificate' || doc.doc_type === 'permanent_residency_certificate';
-  const statusNote = isCertificate
-    ? 'This certificate is a permanent record of the status granted by the Authority.'
-    : 'This document is valid until the expiry date shown above unless it is renewed, superseded or revoked.';
+  const authority = payload.issuing_authority || 'Immigration and Citizenship Authority';
+  const isImmigrationDoc = ['visitor_visa', 'business_visa', 'diplomatic_visa', 'work_permit'].includes(doc.doc_type);
+  const isCertificate = /certificate$/.test(doc.doc_type);
+  const statusNote = doc.expires_at
+    ? 'This document is valid until the expiry date shown above unless it is renewed, superseded or revoked.'
+    : isCertificate
+      ? 'This certificate is a permanent record issued by the Government of the Kingdom of Eelam.'
+      : 'This document is an official record issued by the Government of the Kingdom of Eelam.';
   const conditions = payload.conditions.length
     ? `<div class="conditions"><h3>Conditions</h3><ul>${payload.conditions.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>`
     : '';
@@ -136,17 +142,17 @@ export function renderDocumentHtml(env: Env, doc: DocumentRow, requestUrl?: URL)
       <div class="crest">
         <img src="${escapeHtml(flagUrl)}" alt="Official flag of the Kingdom of Eelam" />
         <div class="crest-text">
-          <p class="authority">Immigration and Citizenship Authority</p>
+          <p class="authority">${escapeHtml(authority)}</p>
           <p class="kingdom">Kingdom of Eelam</p>
         </div>
       </div>
       <div class="doc-kind">
-        <div class="kicker">${isCertificate ? 'Official Certificate' : 'Official Travel and Immigration Document'}</div>
+        <div class="kicker">${isCertificate ? 'Official Certificate' : isImmigrationDoc ? 'Official Travel and Immigration Document' : 'Official Government Document'}</div>
         <h1>${escapeHtml(payload.document_type_label)}</h1>
         <div class="rule"></div>
       </div>
       <div class="holder">
-        <div class="label">Issued to the Minecraft citizen / resident</div>
+        <div class="label">${isImmigrationDoc || authority === 'Immigration and Citizenship Authority' ? 'Issued to the Minecraft citizen / resident' : 'Issued to'}</div>
         <div class="mc">${escapeHtml(payload.holder_minecraft_username)}</div>
         ${payload.holder_full_name ? `<div class="full">${escapeHtml(payload.holder_full_name)}</div>` : ''}
       </div>
@@ -172,10 +178,10 @@ export function renderDocumentHtml(env: Env, doc: DocumentRow, requestUrl?: URL)
       <div class="status-line">${escapeHtml(statusNote)}</div>
       <div class="footer">
         <div class="note">
-          This document is issued by the Immigration and Citizenship Authority of the Kingdom of Eelam. Verify its authenticity at the public verification page or by scanning the QR code. Anyone may present a printed copy; only the verification page confirms a document is currently valid.
+          This document is issued by the ${escapeHtml(authority)} of the Kingdom of Eelam. Verify its authenticity at the public verification page or by scanning the QR code. Anyone may present a printed copy; only the verification page confirms a document is currently valid.
         </div>
         <div class="sign">
-          <div class="line">Immigration and Citizenship Authority</div>
+          <div class="line">${escapeHtml(authority)}</div>
           <div class="role">${escapeHtml(payload.issued_by_title || 'Issued under the authority of the Crown')}</div>
         </div>
       </div>

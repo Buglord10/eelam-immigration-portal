@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import { audit } from './audit';
 import { getRoleMappings, getService } from './config';
+import { resolveIntegrations } from './integrations';
 import { DiscordError } from './discord-errors';
 import type { RecordRow, RoleMappingRow, UserRow } from './types';
 
@@ -46,8 +47,9 @@ export async function discordRequest(
   for (;;) {
     const headers: Record<string, string> = {};
     if (options.auth.type === 'bot') {
-      if (!env.DISCORD_BOT_TOKEN) throw new DiscordError('DISCORD_BOT_TOKEN is not configured.', 0, undefined, false);
-      headers.Authorization = `Bot ${env.DISCORD_BOT_TOKEN}`;
+      const botToken = (await resolveIntegrations(env)).discord_bot_token;
+      if (!botToken) throw new DiscordError('DISCORD_BOT_TOKEN is not configured.', 0, undefined, false);
+      headers.Authorization = `Bot ${botToken}`;
     } else if (options.auth.type === 'bearer') {
       headers.Authorization = `Bearer ${options.auth.token}`;
     }
@@ -106,14 +108,15 @@ export async function exchangeOAuthCode(
   redirectUri: string,
   codeVerifier: string,
 ): Promise<{ access_token: string }> {
-  if (!env.DISCORD_CLIENT_SECRET || !env.DISCORD_CLIENT_ID) {
+  const integration = await resolveIntegrations(env);
+  if (!integration.discord_client_secret || !integration.discord_client_id) {
     throw new DiscordError('Discord OAuth is not configured.', 0);
   }
   const { data } = await discordRequest(env, 'POST', '/oauth2/token', {
     auth: { type: 'none' },
     form: {
-      client_id: env.DISCORD_CLIENT_ID,
-      client_secret: env.DISCORD_CLIENT_SECRET,
+      client_id: integration.discord_client_id,
+      client_secret: integration.discord_client_secret,
       grant_type: 'authorization_code',
       code,
       redirect_uri: redirectUri,
@@ -145,9 +148,10 @@ export async function fetchDiscordIdentity(env: Env, accessToken: string): Promi
 }
 
 export async function getGuildMember(env: Env, discordUserId: string): Promise<{ roles: string[] } | null> {
-  if (!env.DISCORD_GUILD_ID) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
+  const guildId = (await resolveIntegrations(env)).discord_guild_id;
+  if (!guildId) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
   try {
-    const { data } = await discordRequest(env, 'GET', `/guilds/${env.DISCORD_GUILD_ID}/members/${discordUserId}`, {
+    const { data } = await discordRequest(env, 'GET', `/guilds/${guildId}/members/${discordUserId}`, {
       auth: { type: 'bot' },
     });
     const member = data as { roles?: string[] } | null;
@@ -162,13 +166,17 @@ export async function getGuildMember(env: Env, discordUserId: string): Promise<{
 }
 
 export async function addGuildRole(env: Env, discordUserId: string, roleId: string): Promise<void> {
-  await discordRequest(env, 'PUT', `/guilds/${env.DISCORD_GUILD_ID}/members/${discordUserId}/roles/${roleId}`, {
+  const guildId = (await resolveIntegrations(env)).discord_guild_id;
+  if (!guildId) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
+  await discordRequest(env, 'PUT', `/guilds/${guildId}/members/${discordUserId}/roles/${roleId}`, {
     auth: { type: 'bot' },
   });
 }
 
 export async function removeGuildRole(env: Env, discordUserId: string, roleId: string): Promise<void> {
-  await discordRequest(env, 'DELETE', `/guilds/${env.DISCORD_GUILD_ID}/members/${discordUserId}/roles/${roleId}`, {
+  const guildId = (await resolveIntegrations(env)).discord_guild_id;
+  if (!guildId) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
+  await discordRequest(env, 'DELETE', `/guilds/${guildId}/members/${discordUserId}/roles/${roleId}`, {
     auth: { type: 'bot' },
   });
 }
@@ -266,8 +274,10 @@ export async function reconcileUserRoles(
 ): Promise<ReconcileResult> {
   const record = await env.DB.prepare(`SELECT * FROM immigration_records WHERE user_id = ?`).bind(user.id).first<RecordRow>();
   if (!record) throw new DiscordError('Immigration record not found.', 0, undefined, false);
-  if (!env.DISCORD_GUILD_ID) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
-  if (!env.DISCORD_BOT_TOKEN) throw new DiscordError('DISCORD_BOT_TOKEN is not configured.', 0, undefined, false);
+  const integration = await resolveIntegrations(env);
+  const guildId = integration.discord_guild_id;
+  if (!guildId) throw new DiscordError('DISCORD_GUILD_ID is not configured.', 0, undefined, false);
+  if (!integration.discord_bot_token) throw new DiscordError('DISCORD_BOT_TOKEN is not configured.', 0, undefined, false);
 
   const desired = await computeDesiredRoleKeys(env, user, record);
   const mappings = await getRoleMappings(env);
@@ -322,7 +332,7 @@ export async function reconcileUserRoles(
         action: 'discord.role.added',
         entityType: 'user',
         entityId: user.id,
-        details: { role_key: item.key, role_id: item.role_id, guild_id: env.DISCORD_GUILD_ID, application_id: options.applicationId ?? null },
+        details: { role_key: item.key, role_id: item.role_id, guild_id: guildId, application_id: options.applicationId ?? null },
       });
     }
     failedKey = null;
@@ -336,7 +346,7 @@ export async function reconcileUserRoles(
         action: 'discord.role.removed',
         entityType: 'user',
         entityId: user.id,
-        details: { role_key: item.key, role_id: item.role_id, guild_id: env.DISCORD_GUILD_ID, application_id: options.applicationId ?? null },
+        details: { role_key: item.key, role_id: item.role_id, guild_id: guildId, application_id: options.applicationId ?? null },
       });
     }
   } catch (error) {

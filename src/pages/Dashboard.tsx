@@ -148,13 +148,13 @@ export default function Dashboard() {
         <div className="container-page flex flex-wrap items-end justify-between gap-5 py-9">
           <div>
             <p className="kicker flex items-center gap-2 text-royal-gold">
-              <Flag className="h-5 w-auto" /> My Account · Applicant Dashboard
+              <Flag className="h-5 w-auto" /> My Account · Government Portal
             </p>
             <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
               Welcome, {data.user.discord_display_name ?? data.user.discord_username}
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-ivory/80">
-              Your immigration status, applications, official documents and messages from officers are collected here.
+              Your applications to all Government services, official documents and messages from officers are collected here.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -192,7 +192,7 @@ export default function Dashboard() {
               <>
                 <p className="font-display text-xl font-bold text-ink/70">Not a citizen yet</p>
                 <p className="mt-1.5 text-sm text-ink/70">Explore the citizenship routes on the home page and apply when you meet a route's requirements.</p>
-                <Link to="/#citizenship" className="btn-outline btn-sm mt-3">
+                <Link to="/immigration#citizenship" className="btn-outline btn-sm mt-3">
                   Citizenship routes
                 </Link>
               </>
@@ -237,7 +237,7 @@ export default function Dashboard() {
             )}
           </StatCard>
 
-          <StatCard label="Immigration register" tone="gold">
+          <StatCard label="National register" tone="gold">
             <p className="font-mono text-xl font-bold text-royal-burgundy">{record?.internal_id ?? '—'}</p>
             <div className="mt-2 space-y-1.5 text-sm text-ink/75">
               <p>
@@ -478,7 +478,7 @@ export default function Dashboard() {
 
             <section className="card">
               <div className="card-header">
-                <h2 className="card-title">Immigration announcements</h2>
+                <h2 className="card-title">Government announcements</h2>
               </div>
               <div className="space-y-3 p-5 text-sm">
                 <InfoNote>

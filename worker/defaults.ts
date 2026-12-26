@@ -3,7 +3,43 @@
 // Super Administrator in Admin -> Settings. Nothing in the application logic
 // hardcodes who qualifies, how long a visa lasts, or which role is assigned.
 
-export type ServiceCategory = 'citizenship' | 'visa' | 'residency';
+export type ServiceCategory =
+  | 'citizenship'
+  | 'visa'
+  | 'residency'
+  | 'civil'
+  | 'business'
+  | 'land'
+  | 'health'
+  | 'education'
+  | 'transport';
+
+/** Categories handled by the Immigration and Citizenship Authority. */
+export const IMMIGRATION_CATEGORIES: readonly ServiceCategory[] = ['citizenship', 'visa', 'residency'];
+
+/** The public body that issues decisions and documents for each category. */
+export const CATEGORY_AUTHORITY: Record<string, string> = {
+  citizenship: 'Immigration and Citizenship Authority',
+  visa: 'Immigration and Citizenship Authority',
+  residency: 'Immigration and Citizenship Authority',
+  civil: 'Civil Registry Office',
+  business: 'Ministry of Trade and Industry',
+  land: 'Land and Property Registry',
+  health: 'Ministry of Health',
+  education: 'Ministry of Education',
+  transport: 'Department of Transport and Licensing',
+};
+
+export function isImmigrationCategory(category: string): boolean {
+  return (IMMIGRATION_CATEGORIES as readonly string[]).includes(category);
+}
+
+/** Issuing body for a service: explicit override, else the body of its category. */
+export function authorityOf(service: Pick<ServiceDef, 'category' | 'authority'>): string {
+  const explicit = service.authority?.trim();
+  if (explicit) return explicit;
+  return CATEGORY_AUTHORITY[service.category] ?? 'Government of the Kingdom of Eelam';
+}
 
 export type QuestionType =
   | 'text'
@@ -45,6 +81,8 @@ export interface ServiceDef {
   renewal_validity_days: number | null;
   /** Review interval for residency records in months (null when not applicable). */
   review_period_months: number | null;
+  /** Public body that issues the decision and document. Defaults to the body of the category. */
+  authority?: string;
   /** Key in discord_role_mappings that is granted when this service is approved. */
   role_key: string | null;
   /** Document type created when the application is approved. */
@@ -403,6 +441,455 @@ export const DEFAULT_SERVICES: ServiceDef[] = [
       declaration,
     ],
   },
+
+  // ------------------------------------------------------------------ Civil Registry
+  {
+    code: 'civil_birth_certificate',
+    category: 'civil',
+    name: 'Birth Certificate',
+    summary: 'Register a birth in the Kingdom and receive an official birth certificate.',
+    description:
+      'The Civil Registry Office records every birth in the Kingdom of Eelam. Use this service to register a birth and receive an official Birth Certificate with a QR code that anyone can verify.',
+    active: true,
+    order: 30,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'birth_certificate',
+    eligibility: [
+      'The birth happened in the Kingdom of Eelam, or one parent is a citizen of the Kingdom.',
+      'You are the person named on the certificate, a parent or a legal guardian.',
+      'You can give the date and place of birth.',
+    ],
+    conditions: [
+      'A birth certificate is a permanent record. It is never removed.',
+      'Only true and complete information may be given to the Civil Registry Office.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'date_of_birth', label: 'Date of birth', type: 'date', required: true },
+      { key: 'place_of_birth', label: 'Place of birth (town or district)', type: 'text', required: true, max_length: 200 },
+      { key: 'parent_names', label: 'Full names of parents or guardians', type: 'text', required: true, max_length: 300 },
+      { key: 'supporting_info', label: 'Supporting information', type: 'textarea', required: false, max_length: 2000 },
+      declaration,
+    ],
+  },
+  {
+    code: 'civil_marriage_certificate',
+    category: 'civil',
+    name: 'Marriage Certificate',
+    summary: 'Register a marriage and receive an official marriage certificate.',
+    description:
+      'The Civil Registry Office records marriages in the Kingdom of Eelam. Both partners must agree to the registration. The certificate is issued after an officer checks the details.',
+    active: true,
+    order: 31,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'marriage_certificate',
+    eligibility: [
+      'The marriage took place in the Kingdom of Eelam.',
+      'Both partners agree to the registration.',
+      'Neither partner is already married to another person.',
+    ],
+    conditions: [
+      'A marriage certificate is a permanent record. It is never removed.',
+      'Only true and complete information may be given to the Civil Registry Office.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'partner_full_name', label: 'Full name of your partner', type: 'text', required: true, max_length: 120 },
+      { key: 'partner_minecraft_username', label: 'Minecraft username of your partner', type: 'text', required: true, max_length: 32 },
+      { key: 'marriage_date', label: 'Date of the marriage', type: 'date', required: true },
+      { key: 'place_of_marriage', label: 'Place of the marriage (town or district)', type: 'text', required: true, max_length: 200 },
+      { key: 'supporting_info', label: 'Supporting information', type: 'textarea', required: false, max_length: 2000 },
+      declaration,
+    ],
+  },
+  {
+    code: 'civil_name_change',
+    category: 'civil',
+    name: 'Name Change Certificate',
+    summary: 'Record a change of name in the Civil Registry.',
+    description:
+      'Use this service to record a change of name. The Civil Registry Office updates the register and issues a Name Change Certificate that shows your previous name and your new name.',
+    active: true,
+    order: 32,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'name_change_certificate',
+    eligibility: [
+      'You are changing your own name, or the name of a child for whom you are the legal guardian.',
+      'You have a lawful reason for the change.',
+    ],
+    conditions: [
+      'A name change certificate is a permanent record. It is never removed.',
+      'The change applies from the date the officer approves this application.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'previous_full_name', label: 'Your previous full name', type: 'text', required: true, max_length: 120 },
+      { key: 'reason', label: 'Reason for the name change', type: 'textarea', required: true, max_length: 1000 },
+      { key: 'supporting_info', label: 'Supporting information', type: 'textarea', required: false, max_length: 2000 },
+      declaration,
+    ],
+  },
+
+  // ------------------------------------------------------------------ Business and Trade
+  {
+    code: 'business_registration',
+    category: 'business',
+    name: 'Business Registration',
+    summary: 'Register a new business or organisation in the Kingdom.',
+    description:
+      'The Ministry of Trade and Industry keeps the register of businesses in the Kingdom of Eelam. On approval, your business is added to the register and you receive a Business Registration Certificate.',
+    active: true,
+    order: 40,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'business_registration_certificate',
+    eligibility: [
+      'The business operates in the Kingdom of Eelam.',
+      'You are an owner or an authorised representative of the business.',
+      'The business activity is lawful in the Kingdom.',
+    ],
+    conditions: [
+      'A business registration is permanent while the business continues to operate.',
+      'The Ministry may request more information at any time.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'business_name', label: 'Business or organisation name', type: 'text', required: true, max_length: 200 },
+      {
+        key: 'business_type',
+        label: 'Type of business',
+        type: 'select',
+        required: true,
+        options: ['Sole trader', 'Partnership', 'Company', 'Cooperative', 'Non-profit organisation'],
+      },
+      { key: 'business_activity', label: 'Nature of the business', type: 'textarea', required: true, max_length: 1500 },
+      { key: 'business_address', label: 'Address of the main premises', type: 'text', required: true, max_length: 250 },
+      { key: 'supporting_info', label: 'Supporting information', type: 'textarea', required: false, max_length: 2000 },
+      declaration,
+    ],
+  },
+  {
+    code: 'trade_licence',
+    category: 'business',
+    name: 'Trade Licence',
+    summary: 'Annual licence to trade in the Kingdom. Valid for one year.',
+    description:
+      'A Trade Licence allows a registered business to trade in the Kingdom of Eelam for one year. Renew it from your dashboard before it expires.',
+    active: true,
+    order: 41,
+    min_reviewer_level: 2,
+    validity_days: 365,
+    max_validity_days: 365,
+    renewal_allowed: true,
+    renewal_validity_days: 365,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'trade_licence',
+    eligibility: [
+      'The business holds a valid Business Registration Certificate.',
+      'The business activity matches the registration.',
+    ],
+    conditions: [
+      'The licence is valid until the expiry date shown on it.',
+      'Trading stops when the licence expires, unless it is renewed.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'business_name', label: 'Registered business name', type: 'text', required: true, max_length: 200 },
+      { key: 'registration_number', label: 'Business registration number (if known)', type: 'text', required: false, max_length: 80 },
+      { key: 'trade_activity', label: 'Describe the trade you will carry out', type: 'textarea', required: true, max_length: 1500 },
+      { key: 'premises_address', label: 'Address of the trading premises', type: 'text', required: true, max_length: 250 },
+      declaration,
+    ],
+  },
+
+  // ------------------------------------------------------------------ Land and Property
+  {
+    code: 'land_title_search',
+    category: 'land',
+    name: 'Land Title Search',
+    summary: 'Get an official record of the registered owner of a property.',
+    description:
+      'The Land and Property Registry checks the register and issues an official Land Title Record for a property in the Kingdom of Eelam.',
+    active: true,
+    order: 50,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'land_title_record',
+    eligibility: [
+      'The property is in the Kingdom of Eelam.',
+      'You need the record for a lawful purpose.',
+    ],
+    conditions: [
+      'A Land Title Record shows the register at the date it is issued.',
+      'It does not by itself transfer or grant any right to the property.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'property_address', label: 'Address or location of the property', type: 'text', required: true, max_length: 250 },
+      { key: 'parcel_number', label: 'Parcel number (if known)', type: 'text', required: false, max_length: 80 },
+      { key: 'purpose', label: 'Why do you need the record?', type: 'textarea', required: true, max_length: 1000 },
+      declaration,
+    ],
+  },
+  {
+    code: 'land_transfer_registration',
+    category: 'land',
+    name: 'Property Transfer Registration',
+    summary: 'Register the transfer of property to a new owner.',
+    description:
+      'Use this service to record the transfer of land or property in the Kingdom of Eelam. The Land and Property Registry checks the details and issues a Property Registration Certificate to the new owner. A Senior Officer decides.',
+    active: true,
+    order: 51,
+    min_reviewer_level: 3,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'property_registration_certificate',
+    eligibility: [
+      'You are the seller, the buyer or an authorised representative.',
+      'Both parties agree to the transfer.',
+      'The property is in the Kingdom of Eelam.',
+    ],
+    conditions: [
+      'The transfer is recorded from the date the officer approves this application.',
+      'The Registry may ask for more proof before a decision.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'property_address', label: 'Address or location of the property', type: 'text', required: true, max_length: 250 },
+      { key: 'seller_name', label: 'Full name of the current owner (seller)', type: 'text', required: true, max_length: 120 },
+      { key: 'buyer_name', label: 'Full name of the new owner (buyer)', type: 'text', required: true, max_length: 120 },
+      { key: 'transfer_date', label: 'Date of the transfer', type: 'date', required: true },
+      { key: 'supporting_info', label: 'Supporting information', type: 'textarea', required: false, max_length: 2000 },
+      declaration,
+    ],
+  },
+
+  // ------------------------------------------------------------------ Health
+  {
+    code: 'health_card',
+    category: 'health',
+    name: 'Health Card',
+    summary: 'Register for a Kingdom Health Card for public health services.',
+    description:
+      'The Ministry of Health issues a Health Card to residents and citizens. Present the card at any public clinic or hospital in the Kingdom of Eelam.',
+    active: true,
+    order: 60,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'health_card',
+    eligibility: [
+      'You live in the Kingdom of Eelam as a citizen, permanent resident or visa holder.',
+      'You have a Minecraft username linked to your account.',
+    ],
+    conditions: [
+      'The card is personal and may only be used by the named holder.',
+      'Tell the Ministry of Health if your details change.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'date_of_birth', label: 'Date of birth', type: 'date', required: true },
+      { key: 'home_address', label: 'Home address in the Kingdom', type: 'text', required: true, max_length: 250 },
+      { key: 'emergency_contact', label: 'Emergency contact (name and Discord username)', type: 'text', required: true, max_length: 200 },
+      { key: 'medical_notes', label: 'Important medical information (optional)', type: 'textarea', required: false, max_length: 1000 },
+      declaration,
+    ],
+  },
+
+  // ------------------------------------------------------------------ Education
+  {
+    code: 'education_school_enrolment',
+    category: 'education',
+    name: 'School Enrolment',
+    summary: 'Enrol a student in a public school in the Kingdom.',
+    description:
+      'The Ministry of Education places students in public schools. On approval you receive an official School Enrolment Letter for the school and grade level.',
+    active: true,
+    order: 70,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'school_enrolment_letter',
+    eligibility: [
+      'The student lives in the Kingdom of Eelam.',
+      'You are the student, a parent or a legal guardian.',
+      'The student is ready for the grade level requested.',
+    ],
+    conditions: [
+      'The enrolment is for the school and grade level shown on the letter.',
+      'Tell the school office if your address changes.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'school_name', label: 'Preferred public school', type: 'text', required: true, max_length: 200 },
+      {
+        key: 'grade_level',
+        label: 'Grade level',
+        type: 'select',
+        required: true,
+        options: ['Primary 1', 'Primary 2', 'Primary 3', 'Lower Secondary', 'Upper Secondary'],
+      },
+      { key: 'guardian_name', label: 'Parent or guardian full name', type: 'text', required: true, max_length: 120 },
+      { key: 'home_address', label: 'Home address in the Kingdom', type: 'text', required: true, max_length: 250 },
+      declaration,
+    ],
+  },
+  {
+    code: 'education_student_card',
+    category: 'education',
+    name: 'Student Card',
+    summary: 'Official student card for students at a recognised institution. Valid for one year.',
+    description:
+      'A Student Card shows that you are enrolled at a recognised school, college or university in the Kingdom of Eelam. It is valid for one year and can be renewed from your dashboard.',
+    active: true,
+    order: 71,
+    min_reviewer_level: 2,
+    validity_days: 365,
+    max_validity_days: 365,
+    renewal_allowed: true,
+    renewal_validity_days: 365,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'student_card',
+    eligibility: [
+      'You are enrolled at a recognised institution in the Kingdom of Eelam.',
+    ],
+    conditions: [
+      'The card is valid until the expiry date shown on it.',
+      'The card is personal and may only be used by the named holder.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'institution_name', label: 'Name of your school, college or university', type: 'text', required: true, max_length: 200 },
+      { key: 'course_name', label: 'Course or grade', type: 'text', required: true, max_length: 200 },
+      { key: 'study_start_date', label: 'Date your studies started', type: 'date', required: true },
+      declaration,
+    ],
+  },
+
+  // ------------------------------------------------------------------ Transport and Licensing
+  {
+    code: 'transport_driving_licence',
+    category: 'transport',
+    name: 'Driving Licence',
+    summary: 'Licence to drive on the roads of the Kingdom. Valid for two years.',
+    description:
+      'The Department of Transport and Licensing issues driving licences to residents and citizens. A licence is valid for two years and can be renewed from your dashboard.',
+    active: true,
+    order: 80,
+    min_reviewer_level: 2,
+    validity_days: 730,
+    max_validity_days: 1095,
+    renewal_allowed: true,
+    renewal_validity_days: 730,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'driving_licence',
+    eligibility: [
+      'You live in the Kingdom of Eelam as a citizen, permanent resident or visa holder.',
+      'You have passed the driving test for the class you request, or you hold a valid foreign licence.',
+    ],
+    conditions: [
+      'You may only drive vehicles of the class shown on the licence.',
+      'You must follow the road traffic laws of the Kingdom.',
+      'The licence is valid until the expiry date shown on it.',
+    ],
+    questions: [
+      ...identityQuestions,
+      { key: 'date_of_birth', label: 'Date of birth', type: 'date', required: true },
+      {
+        key: 'licence_class',
+        label: 'Class of vehicle',
+        type: 'select',
+        required: true,
+        options: ['Motorcycle', 'Car', 'Light goods vehicle', 'Heavy goods vehicle', 'Bus'],
+      },
+      { key: 'home_address', label: 'Home address in the Kingdom', type: 'text', required: true, max_length: 250 },
+      { key: 'supporting_info', label: 'Driving test or foreign licence details', type: 'textarea', required: false, max_length: 1500 },
+      declaration,
+    ],
+  },
+  {
+    code: 'transport_vehicle_registration',
+    category: 'transport',
+    name: 'Vehicle Registration',
+    summary: 'Register a vehicle and receive a Vehicle Registration Certificate.',
+    description:
+      'The Department of Transport and Licensing keeps the register of vehicles in the Kingdom of Eelam. On approval you receive a Vehicle Registration Certificate for the vehicle.',
+    active: true,
+    order: 81,
+    min_reviewer_level: 2,
+    validity_days: null,
+    max_validity_days: null,
+    renewal_allowed: false,
+    renewal_validity_days: null,
+    review_period_months: null,
+    role_key: null,
+    document_type: 'vehicle_registration_certificate',
+    eligibility: [
+      'You own the vehicle, or you are an authorised representative of the owner.',
+      'The vehicle is used in the Kingdom of Eelam.',
+    ],
+    conditions: [
+      'The registration record stays valid while you own the vehicle.',
+      'Tell the Department when you sell or transfer the vehicle.',
+    ],
+    questions: [
+      ...identityQuestions,
+      {
+        key: 'vehicle_type',
+        label: 'Type of vehicle',
+        type: 'select',
+        required: true,
+        options: ['Motorcycle', 'Car', 'Light goods vehicle', 'Heavy goods vehicle', 'Bus', 'Boat'],
+      },
+      { key: 'make_and_model', label: 'Make and model', type: 'text', required: true, max_length: 120 },
+      { key: 'year_of_manufacture', label: 'Year of manufacture', type: 'number', required: true },
+      { key: 'vehicle_colour', label: 'Main colour', type: 'text', required: true, max_length: 60 },
+      declaration,
+    ],
+  },
 ];
 
 export const DEFAULT_EXPIRY_SETTINGS: ExpirySettings = {
@@ -478,4 +965,16 @@ export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   diplomatic_visa: 'Diplomatic Visa',
   work_permit: 'Work Permit',
   permanent_residency_certificate: 'Certificate of Permanent Residency',
+  birth_certificate: 'Birth Certificate',
+  marriage_certificate: 'Marriage Certificate',
+  name_change_certificate: 'Name Change Certificate',
+  business_registration_certificate: 'Business Registration Certificate',
+  trade_licence: 'Trade Licence',
+  land_title_record: 'Land Title Record',
+  property_registration_certificate: 'Property Registration Certificate',
+  health_card: 'Kingdom Health Card',
+  school_enrolment_letter: 'School Enrolment Letter',
+  student_card: 'Student Card',
+  driving_licence: 'Driving Licence',
+  vehicle_registration_certificate: 'Vehicle Registration Certificate',
 };

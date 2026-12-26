@@ -122,8 +122,8 @@ The suite runs the Worker in the real workerd runtime with real D1 and R2 bindin
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exact steps. In short:
 
-1. Cloudflare account; D1 database + R2 bucket created; their names/IDs put in `wrangler.jsonc`
-2. Discord application (Client ID, Client Secret), bot token, server (guild) ID, role IDs
-3. Worker secrets: `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `SESSION_SECRET`, `KING_DISCORD_ID`
-4. Your Discord user ID as `KING_DISCORD_ID` so the first login becomes King
-5. GitHub repository (optional, for CI and version control)
+1. Cloudflare account; D1 database + R2 bucket created; their IDs put in `wrangler.jsonc`
+2. Discord application and bot. After the first deploy, open `/setup` and paste the Client ID, Client Secret, Bot Token and Server (guild) ID. You can change them later in **Admin → Settings → Discord and integrations**. Role IDs are set in **Admin → Settings → Discord role mappings**.
+3. The King account: leave the King Discord user ID empty and the first account that signs in becomes King, or enter your Discord user ID on `/setup` / in Settings.
+4. Optional: Cloudflare environment variables and secrets still work as a fallback for the Discord values. A value saved in the app takes priority.
+5. GitHub repository (optional, for CI). To deploy from GitHub, the only repository secrets needed are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.

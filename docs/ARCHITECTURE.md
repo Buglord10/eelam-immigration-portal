@@ -14,8 +14,8 @@ Bindings:
 | `DB` | D1 | All relational data |
 | `DOCUMENTS` | R2 | Uploaded applicant files and archived official document HTML |
 | `ASSETS` | Static assets | Built frontend |
-| `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `ENVIRONMENT` | Vars in `wrangler.jsonc` | Public identifiers |
-| `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `SESSION_SECRET`, `KING_DISCORD_ID` | Secrets | Never in the repository or frontend |
+| `ENVIRONMENT` | Var in `wrangler.jsonc` | Runtime mode (`production`) |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `KING_DISCORD_ID` | Optional env vars/secrets | Fallback only: the same values can be saved in the app (`/setup` first-run page or **Admin → Settings → Discord and integrations**) in the `settings` table under key `integrations`. A value saved in the app takes priority. Secret values are never returned by the API. The first account becomes King when no King Discord ID is set. |
 | `APP_URL`, `DISCORD_API_BASE` | Optional overrides | Canonical URL / proxy base; tests point these at a fake Discord |
 
 `ensureDefaults()` runs on every `/api/*` request and seeds the default service configuration and expiry settings into `settings` with `INSERT OR IGNORE`, so upgrades add new defaults without overwriting edits made in the admin panel.

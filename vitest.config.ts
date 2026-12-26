@@ -27,6 +27,8 @@ export default defineConfig(async () => {
             APP_URL: 'https://portal.test',
             DISCORD_API_BASE: 'http://127.0.0.1:8799/api/v10',
             ENVIRONMENT: 'test',
+            // Tests must never run in local demo mode (which .dev.vars may enable).
+            DEMO_MODE: 'false',
           },
         },
       }),

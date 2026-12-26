@@ -27,7 +27,7 @@ export const serviceSchema = z
     code: z
       .string()
       .regex(/^[a-z][a-z0-9_]{2,40}$/, 'Service codes use lowercase letters, numbers and underscores.'),
-    category: z.enum(['citizenship', 'visa', 'residency']),
+    category: z.enum(['citizenship', 'visa', 'residency', 'civil', 'business', 'land', 'health', 'education', 'transport']),
     name: z.string().trim().min(2).max(100),
     summary: z.string().trim().min(2).max(300),
     description: z.string().trim().min(2).max(2000),
@@ -39,15 +39,13 @@ export const serviceSchema = z
     renewal_allowed: z.boolean(),
     renewal_validity_days: z.number().int().min(1).max(3650).nullable(),
     review_period_months: z.number().int().min(1).max(240).nullable(),
+    /** Public body that issues the decision and document (optional; defaults to the category body). */
+    authority: z.string().trim().max(160).optional(),
     role_key: z.string().nullable(),
-    document_type: z.enum([
-      'citizenship_certificate',
-      'visitor_visa',
-      'business_visa',
-      'diplomatic_visa',
-      'work_permit',
-      'permanent_residency_certificate',
-    ]),
+    document_type: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{2,50}$/, 'Document types use lowercase letters, numbers and underscores.'),
     eligibility: z.array(z.string().trim().min(1).max(500)).max(20),
     conditions: z.array(z.string().trim().min(1).max(500)).max(20),
     questions: z.array(questionSchema).min(1).max(40),
@@ -112,6 +110,9 @@ export const roleMappingsPayloadSchema = z.object({
 
 const SETTINGS_SERVICES = 'services';
 const SETTINGS_EXPIRY = 'expiry';
+const SETTINGS_SERVICES_SEED = 'services_seed_version';
+/** Bump when new default services are added so existing databases receive them. */
+const CURRENT_SERVICES_SEED = 2;
 
 /**
  * Make sure the settings rows and role mapping rows exist. Uses INSERT OR IGNORE so
@@ -150,6 +151,38 @@ export async function ensureDefaults(env: Env): Promise<void> {
     );
   }
   await env.DB.batch(statements);
+
+  // Upgrade path: add default services that were introduced after the stored
+  // catalogue was saved. Existing services (including administrator edits) win.
+  const seedRow = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?`).bind(SETTINGS_SERVICES_SEED).first<{ value: string }>();
+  const seedVersion = seedRow ? Number(seedRow.value) || 0 : 0;
+  if (seedVersion < CURRENT_SERVICES_SEED) {
+    const stored = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?`).bind(SETTINGS_SERVICES).first<{ value: string }>();
+    let services: ServiceDef[] = [];
+    try {
+      const parsed = stored ? (JSON.parse(stored.value) as unknown) : [];
+      if (Array.isArray(parsed)) services = parsed as ServiceDef[];
+    } catch {
+      services = [];
+    }
+    const existing = new Set(services.map((s) => s.code));
+    const missing = DEFAULT_SERVICES.filter((s) => !existing.has(s.code));
+    if (missing.length > 0) {
+      const merged = [...services, ...missing];
+      await env.DB.prepare(
+        `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+        .bind(SETTINGS_SERVICES, JSON.stringify(merged), now)
+        .run();
+    }
+    await env.DB.prepare(
+      `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+      .bind(SETTINGS_SERVICES_SEED, String(CURRENT_SERVICES_SEED), now)
+      .run();
+  }
 }
 
 async function getSetting<T>(env: Env, key: string, fallback: T): Promise<T> {

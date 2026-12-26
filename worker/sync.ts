@@ -95,6 +95,21 @@ export async function processJob(env: Env, jobId: string): Promise<SyncJobRow | 
   if (!job || job.status === 'done' || job.status === 'failed') return job ?? null;
   const now = nowIso();
   await env.DB.prepare(`UPDATE discord_sync_jobs SET status = 'processing', updated_at = ? WHERE id = ?`).bind(now, jobId).run();
+  if (env.DEMO_MODE === 'true') {
+    // Demo mode: there is no Discord server. Complete the job without calling Discord.
+    const done = nowIso();
+    await env.DB.prepare(`UPDATE discord_sync_jobs SET status = 'done', last_error = NULL, completed_at = ?, updated_at = ? WHERE id = ?`)
+      .bind(done, done, jobId)
+      .run();
+    if (job.kind === 'reconcile_roles') {
+      await env.DB.prepare(
+        `UPDATE immigration_records SET discord_sync_status = 'not_required', discord_sync_error = NULL, updated_at = ? WHERE user_id = ?`,
+      )
+        .bind(done, job.user_id)
+        .run();
+    }
+    return env.DB.prepare(`SELECT * FROM discord_sync_jobs WHERE id = ?`).bind(jobId).first<SyncJobRow>();
+  }
   const user = await env.DB.prepare(`SELECT * FROM users WHERE id = ?`).bind(job.user_id).first<UserRow>();
   const payload = job.payload ? (JSON.parse(job.payload) as Record<string, unknown>) : {};
 

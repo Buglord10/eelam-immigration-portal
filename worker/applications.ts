@@ -3,6 +3,8 @@ import type { ApplicationEventRow, CommentRow } from './types';
 import { getService } from './config';
 import {
   DOCUMENT_TYPE_LABELS,
+  authorityOf,
+  isImmigrationCategory,
   type ServiceDef,
 } from './defaults';
 import { renderDocumentHtml, type DocumentPayload } from './documents';
@@ -28,6 +30,18 @@ export const DOI_PREFIX: Record<string, string> = {
   diplomatic_visa: 'DIP',
   work_permit: 'WRK',
   permanent_residency_certificate: 'PR',
+  birth_certificate: 'BRT',
+  marriage_certificate: 'MAR',
+  name_change_certificate: 'NMC',
+  business_registration_certificate: 'BRS',
+  trade_licence: 'TRD',
+  land_title_record: 'LND',
+  property_registration_certificate: 'PRO',
+  health_card: 'HLT',
+  school_enrolment_letter: 'EDU',
+  student_card: 'STD',
+  driving_licence: 'DRV',
+  vehicle_registration_certificate: 'VEH',
 };
 
 export interface EffectiveApplication {
@@ -154,7 +168,7 @@ export async function createDraftApplication(
   if (!profile.onboarding_complete || !profile.minecraft_username) {
     throw new ApiError(409, 'onboarding_required', 'Complete your onboarding (Minecraft username) before you start an application.');
   }
-  if (service.category !== 'citizenship' && record.citizenship_status === 'citizen') {
+  if ((service.category === 'visa' || service.category === 'residency') && record.citizenship_status === 'citizen') {
     throw new ApiError(400, 'not_eligible', 'Citizens of the Kingdom of Eelam do not need visas or residency permits.');
   }
   if (service.category === 'citizenship' && record.citizenship_status === 'citizen') {
@@ -552,18 +566,26 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
   const docTitle = DOCUMENT_TYPE_LABELS[docType] ?? app.service_name;
 
   let expiresAt: string | null = null;
-  if (service.category === 'visa') {
+  const isVisa = service.category === 'visa';
+  const isResidency = service.category === 'residency';
+  const isCitizenship = service.category === 'citizenship';
+  const isImmigration = isImmigrationCategory(service.category);
+  // Visas always expire. Other services expire only when the service sets a validity period
+  // (for example a Trade Licence or a Driving Licence).
+  const hasValidity = isVisa || (!isCitizenship && !isResidency && service.validity_days !== null);
+  if (hasValidity) {
     const baseValidity = app.renewal_of_application_id ? service.renewal_validity_days ?? service.validity_days : service.validity_days;
     const maxValidity = service.max_validity_days ?? baseValidity ?? 3650;
     let validity = input.validity_days ?? baseValidity;
     if (validity === null || validity === undefined) {
-      throw new ApiError(400, 'validity_required', 'A validity period is required to approve this visa.');
+      throw new ApiError(400, 'validity_required', isVisa ? 'A validity period is required to approve this visa.' : 'A validity period is required to approve this application.');
     }
     if (!Number.isInteger(validity) || validity < 1 || validity > maxValidity) {
       throw new ApiError(400, 'invalid_validity', `The validity period must be a whole number of days between 1 and ${maxValidity}.`);
     }
     expiresAt = addDaysIso(now, validity);
   }
+  const authorityName = authorityOf(service);
 
   const statements: D1PreparedStatement[] = [];
   // 1. Application
@@ -585,11 +607,12 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
     discord_username: user.discord_username,
     document_type_label: docTitle,
     service_name: app.service_name,
-    route_label: app.service_name,
+    route_label: isImmigration ? app.service_name : null,
     conditions: service.conditions ?? [],
     issued_at: now,
     expires_at: expiresAt,
-    issued_by_title: 'Immigration and Citizenship Authority',
+    issuing_authority: authorityName,
+    issued_by_title: authorityName,
     verify_code: verifyCode,
     document_number: documentNumber,
     visa_number: null,
@@ -604,7 +627,7 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
   // the person becomes a permanent resident or citizen. History rows are kept.
   const activeVisas = register.visas.filter((v) => v.status === 'active');
 
-  if (service.category === 'visa') {
+  if (isVisa) {
     const visaId = crypto.randomUUID();
     const visaSeq = await nextSequence(env, 'visa');
     const visaNumber = `VISA-${year}-${padNumber(visaSeq, 6)}`;
@@ -640,7 +663,7 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
         `UPDATE immigration_records SET current_visa_id = ?, full_name = COALESCE(full_name, ?), updated_at = ? WHERE user_id = ?`,
       ).bind(visaId, holderName, now, user.id),
     );
-  } else if (service.category === 'residency') {
+  } else if (isResidency) {
     const residencyId = crypto.randomUUID();
     const residencySeq = await nextSequence(env, 'residency');
     const recordNumber = `PR-${year}-${padNumber(residencySeq, 6)}`;
@@ -671,7 +694,7 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
         `UPDATE immigration_records SET residency_status = 'permanent_resident', residency_granted_at = COALESCE(residency_granted_at, ?), current_visa_id = NULL, full_name = COALESCE(full_name, ?), updated_at = ? WHERE user_id = ?`,
       ).bind(now, holderName, now, user.id),
     );
-  } else {
+  } else if (isCitizenship) {
     // Citizenship: permanent, never touched by visa expiry.
     for (const old of activeVisas) {
       statements.push(env.DB.prepare(`UPDATE visas SET status = 'superseded', updated_at = ? WHERE id = ?`).bind(now, old.id));
@@ -686,6 +709,8 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
       ).bind(service.code, now, holderName, now, user.id),
     );
   }
+  // Other government services (civil registry, business, land, health, education,
+  // transport) issue their official document without changing immigration status.
 
   // 2. Official document record
   statements.push(
@@ -749,19 +774,22 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
     dm: true,
   });
 
-  // 4. Discord role sync (D1 stays the source of truth; failures are recorded and retryable).
-  const sync = await queueAndRunReconcile(env, {
-    userId: user.id,
-    applicationId: app.id,
-    actorUserId: actor.user.id,
-    actorDiscordId: actor.user.discord_user_id,
-    source: 'approval',
-  });
+  // 4. Discord role sync for immigration decisions (D1 stays the source of truth;
+  // failures are recorded and retryable). Other government services do not change Discord roles.
+  const sync = isImmigration
+    ? await queueAndRunReconcile(env, {
+        userId: user.id,
+        applicationId: app.id,
+        actorUserId: actor.user.id,
+        actorDiscordId: actor.user.discord_user_id,
+        source: 'approval',
+      })
+    : null;
 
   return {
     application: (await env.DB.prepare(`SELECT * FROM applications WHERE id = ?`).bind(app.id).first<ApplicationRow>())!,
     document_id: documentId,
-    discord_sync: sync.jobId ? { status: sync.status, error: sync.error, job_id: sync.jobId } : null,
+    discord_sync: sync && sync.jobId ? { status: sync.status, error: sync.error, job_id: sync.jobId } : null,
   };
 }
 

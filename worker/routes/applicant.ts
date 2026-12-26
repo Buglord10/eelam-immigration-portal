@@ -96,7 +96,8 @@ export async function listApplicationSummaries(env: Env, userId: string): Promis
     if (service && service.renewal_allowed && row.status === 'approved' && !openTypes.has(row.service_type) && !renewedParents.has(row.id)) {
       if (service.category === 'residency') canRenew = record?.residency_status === 'permanent_resident';
       else if (service.category === 'visa') canRenew = record?.citizenship_status !== 'citizen';
-      else canRenew = false;
+      else if (service.category === 'citizenship') canRenew = false;
+      else canRenew = true;
     }
     return {
       id: row.id,

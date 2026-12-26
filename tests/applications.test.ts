@@ -1,6 +1,7 @@
-import { env } from 'cloudflare:test';
+import { env, SELF } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  APP,
   type Client,
   adminReset,
   answersFor,
@@ -459,6 +460,52 @@ describe('applications: drafts, submission, review, decisions', () => {
     const ok = await applicant.put(`/api/applications/${id}/answers`, { answers: [{ question_key: 'supporting_document', value: upload.data.upload.id }] });
     expect(ok.status).toBe(200);
     expect(ok.data.answers.find((a: any) => a.question_key === 'supporting_document').value).toBe(upload.data.upload.id);
+  });
+
+  it('handles a general government service: issues its own document and leaves immigration status unchanged', async () => {
+    const applicant = await loginAndOnboard('300000000000000098', 'government_user', 'GovernmentPlayer');
+    const id = await applyFor(applicant, 'health_card');
+    const approved = await decide(officer, id, 'approve', 'Details checked against the register.');
+    expect(approved.status).toBe(200);
+    expect(approved.data.application.status).toBe('approved');
+    expect(approved.data.decision_result.document_id).toBeTruthy();
+    expect(approved.data.decision_result.discord_sync).toBeNull();
+
+    const doc = await env.DB.prepare(`SELECT * FROM documents WHERE id = ?`).bind(approved.data.decision_result.document_id).first<any>();
+    expect(doc.doc_type).toBe('health_card');
+    expect(doc.title).toBe('Kingdom Health Card');
+    const payload = JSON.parse(doc.payload);
+    expect(payload.issuing_authority).toBe('Ministry of Health');
+    const html = await applicant.get(`/api/documents/${doc.id}/download`);
+    expect(html.status).toBe(200);
+    expect(html.text).toContain('Ministry of Health');
+    expect(html.text).not.toContain('Immigration and Citizenship Authority');
+
+    // No visa, permit or residency record is created.
+    const visas = await env.DB.prepare(`SELECT COUNT(*) AS c FROM visas WHERE user_id = ?`).bind(applicant.user.id).first<{ c: number }>();
+    expect(visas?.c).toBe(0);
+    const record = await env.DB.prepare(`SELECT * FROM immigration_records WHERE user_id = ?`).bind(applicant.user.id).first<any>();
+    expect(record.citizenship_status).toBe('none');
+    expect(record.residency_status).toBe('none');
+
+    // The document is publicly verifiable.
+    const verify = await SELF.fetch(`${APP}/api/verify/${doc.verify_code}`);
+    expect(verify.status).toBe(200);
+    const verified = (await verify.json()) as any;
+    expect(verified.valid).toBe(true);
+    expect(verified.title).toBe('Kingdom Health Card');
+  });
+
+  it('sets an expiry date on general services with a validity period', async () => {
+    const applicant = await loginAndOnboard('300000000000000099', 'trade_user', 'TradePlayer');
+    const id = await applyFor(applicant, 'trade_licence');
+    const approved = await decide(officer, id, 'approve', 'Trade licence approved.');
+    expect(approved.status).toBe(200);
+    expect(approved.data.decision_result.discord_sync).toBeNull();
+    const doc = await env.DB.prepare(`SELECT * FROM documents WHERE id = ?`).bind(approved.data.decision_result.document_id).first<any>();
+    expect(doc.expires_at).toBeTruthy();
+    const days = (new Date(doc.expires_at).getTime() - new Date(doc.issued_at).getTime()) / 86400000;
+    expect(Math.round(days)).toBe(365);
   });
 
   it('returns a clear validation error for bad decision payloads', async () => {

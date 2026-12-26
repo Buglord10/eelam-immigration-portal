@@ -1,22 +1,22 @@
 # Copy this file to `.dev.vars` for local development and fill in real values.
 # `.dev.vars` is ignored by git. Never commit real secrets.
 #
-# Discord application (Developer Portal -> your app -> OAuth2):
-DISCORD_CLIENT_ID=your_discord_application_id
-DISCORD_CLIENT_SECRET=your_discord_client_secret
-# Optional but recommended for local dev: the OAuth2 redirect URL registered in Discord.
-# If omitted, the Worker uses the origin of the incoming request.
+# Demo mode: sign in as a test user without Discord. Leave it unset in production.
+# DEMO_MODE=true
+
+# Discord settings are optional here. In the app, open /setup on a new database or
+# Admin -> Settings -> Discord and integrations. Values saved in the app win over
+# the values below.
+#
+# DISCORD_CLIENT_ID=your_discord_application_id
+# DISCORD_CLIENT_SECRET=your_discord_client_secret
+# DISCORD_BOT_TOKEN=your_discord_bot_token
+# DISCORD_GUILD_ID=your_discord_server_id
+#
+# Optional: the Discord user ID that becomes King / Super Administrator (level 4).
+# When empty, the first account that signs in becomes King.
+# KING_DISCORD_ID=your_discord_user_id
+#
+# Optional: the OAuth2 redirect URL registered in Discord. If omitted, the Worker
+# uses the origin of the incoming request.
 # APP_URL=http://localhost:8787
-
-# Discord bot (Developer Portal -> your app -> Bot):
-DISCORD_BOT_TOKEN=your_discord_bot_token
-# The Discord server (guild) ID where roles are managed:
-DISCORD_GUILD_ID=your_discord_server_id
-
-# Long random string used to sign cookies. Generate one with:
-#   openssl rand -hex 32
-SESSION_SECRET=replace_with_a_long_random_string
-
-# Discord user ID of the first King / Super Administrator. On first login this
-# account is promoted to level 4 automatically.
-KING_DISCORD_ID=your_discord_user_id

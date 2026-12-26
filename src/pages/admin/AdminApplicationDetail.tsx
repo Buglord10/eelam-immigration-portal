@@ -35,7 +35,7 @@ export default function AdminApplicationDetail() {
       setDetail(data);
       setLoadError(null);
       const svc = data.service;
-      if (svc && svc.category === 'visa') {
+      if (svc && svc.category !== 'citizenship' && svc.category !== 'residency' && svc.validity_days !== null) {
         const days = data.application.renewal_of_application_id ? svc.renewal_validity_days ?? svc.validity_days : svc.validity_days;
         setValidity(days ? String(days) : '');
       }
@@ -108,7 +108,7 @@ export default function AdminApplicationDetail() {
         return;
       }
       let validityDays: number | null = null;
-      if (mode === 'approve' && service?.category === 'visa') {
+      if (mode === 'approve' && service && service.category !== 'citizenship' && service.category !== 'residency' && service.validity_days !== null) {
         const max = service.max_validity_days ?? service.validity_days ?? 3650;
         validityDays = Number(validity);
         if (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > max) {
@@ -127,7 +127,8 @@ export default function AdminApplicationDetail() {
         (data) => {
           if (mode === 'reject') return { tone: 'green' as const, text: 'Application rejected. The applicant was notified and the decision is in the audit log.' };
           const sync = data.decision_result?.discord_sync;
-          if (sync && sync.status === 'done') return { tone: 'green' as const, text: 'Application approved. The official document was issued and the Discord role was synced.' };
+          if (!sync) return { tone: 'green' as const, text: 'Application approved. The official document was issued.' };
+          if (sync.status === 'done') return { tone: 'green' as const, text: 'Application approved. The official document was issued and the Discord role was synced.' };
           return {
             tone: 'gold' as const,
             text: `Application approved and the document was issued, but the Discord role sync did not finish (${sync?.status ?? 'unknown'}). Use “Retry Discord sync” on the applicant card; the approval stays valid.`,
@@ -213,7 +214,7 @@ export default function AdminApplicationDetail() {
   const blockedReason = perms.is_owner
     ? 'You cannot review or decide your own application. Another authorised officer must handle it.'
     : perms.officer_level < perms.min_reviewer_level
-      ? `This is a sensitive application. It needs a Senior Immigration Officer (level 3) or the King (level ${perms.min_reviewer_level}).`
+      ? `This is a sensitive application. It needs a Senior Officer (level 3) or the King (level ${perms.min_reviewer_level}).`
       : ['approved', 'rejected', 'withdrawn', 'expired'].includes(app.status)
         ? 'This application has already been decided or closed.'
         : null;
@@ -463,20 +464,22 @@ export default function AdminApplicationDetail() {
                   {mode && (
                     <div className="space-y-3 rounded-lg border border-line bg-parchment/50 p-4">
                       <p className="text-sm font-semibold text-ink">{MODE_TITLES[mode]}</p>
-                      {mode === 'approve' && service?.category === 'visa' && (
+                      {mode === 'approve' && service && service.category !== 'citizenship' && service.category !== 'residency' && service.validity_days !== null && (
                         <div>
                           <label htmlFor="validity" className="label">Validity (days)</label>
-                          <input id="validity" type="number" min={1} max={service.max_validity_days ?? 3650} className="input" value={validity} onChange={(e) => setValidity(e.target.value)} />
+                          <input id="validity" type="number" min={1} max={service.max_validity_days ?? service.validity_days ?? 3650} className="input" value={validity} onChange={(e) => setValidity(e.target.value)} />
                           <p className="mt-1 text-xs text-muted">
                             Standard: {service.validity_days} days{service.renewal_validity_days ? ` · renewal: ${service.renewal_validity_days} days` : ''} · maximum {service.max_validity_days ?? service.validity_days} days
                           </p>
                         </div>
                       )}
-                      {mode === 'approve' && service && service.category !== 'visa' && (
+                      {mode === 'approve' && service && (service.category === 'citizenship' || service.category === 'residency' || service.validity_days === null) && (
                         <p className="text-xs text-muted">
                           {service.category === 'citizenship'
                             ? 'Approval grants permanent citizenship and issues a Certificate of Citizenship.'
-                            : `Approval grants Permanent Residency${service.review_period_months ? ` with a review due after ${service.review_period_months} months` : ''} and issues a Certificate of Permanent Residency.`}
+                            : service.category === 'residency'
+                              ? `Approval grants Permanent Residency${service.review_period_months ? ` with a review due after ${service.review_period_months} months` : ''} and issues a Certificate of Permanent Residency.`
+                              : 'Approval issues the official document for this service.'}
                         </p>
                       )}
                       <div>

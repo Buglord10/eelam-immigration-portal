@@ -5,7 +5,7 @@ import { ErrorBanner, SignInRequired, Spinner } from '../../components/ui';
 import { ApiError, api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
-import type { QuestionDef, ServiceDef } from '../../lib/types';
+import type { IntegrationStatus, QuestionDef, ServiceDef, SettingSource } from '../../lib/types';
 
 interface ExpirySettings {
   reminder_days: number[];
@@ -26,6 +26,7 @@ interface SettingsData {
   services: ServiceDef[];
   expiry: ExpirySettings;
   role_mappings: RoleMapping[];
+  integrations: IntegrationStatus;
 }
 
 interface AuditRow {
@@ -39,7 +40,24 @@ interface AuditRow {
   created_at: string;
 }
 
-type Tab = 'services' | 'expiry' | 'roles' | 'audit';
+type Tab = 'services' | 'expiry' | 'roles' | 'integrations' | 'audit';
+
+function SourceBadge({ source }: { source: SettingSource }) {
+  const text = source === 'settings' ? 'Saved in settings' : source === 'environment' ? 'From environment' : 'Not set';
+  const cls =
+    source === 'settings'
+      ? 'bg-royal-green-tint text-royal-green-dark border border-royal-green/25'
+      : source === 'environment'
+        ? 'bg-royal-gold-tint text-royal-gold-dark border border-royal-gold/60'
+        : 'bg-parchment text-muted border border-line';
+  return <span className={`badge ${cls}`}>{text}</span>;
+}
+
+function secretPlaceholder(field: { stored: boolean; configured: boolean }): string {
+  if (field.stored) return 'Saved in settings — leave empty to keep';
+  if (field.configured) return 'Using environment value — leave empty to keep';
+  return 'Not set — paste a value';
+}
 
 const QUESTION_TYPES: QuestionDef['type'][] = ['text', 'textarea', 'select', 'checkbox', 'number', 'date', 'discord', 'minecraft', 'file'];
 
@@ -78,6 +96,9 @@ export default function AdminSettings() {
   const [expiry, setExpiry] = useState({ reminderDays: '', syncMax: '', syncRetry: '', dmMax: '', infoDays: '' });
   const [mappings, setMappings] = useState<Record<string, string>>({});
   const [resync, setResync] = useState(false);
+  const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
+  const [integrationForm, setIntegrationForm] = useState({ clientId: '', guildId: '', kingId: '', clientSecret: '', botToken: '' });
+  const [clearSecret, setClearSecret] = useState({ clientSecret: false, botToken: false });
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
   const [notice, setNotice] = useState<{ tone: 'green' | 'gold'; text: string } | null>(null);
   const [error, setError] = useState<{ message: string; details?: unknown } | null>(null);
@@ -97,6 +118,15 @@ export default function AdminSettings() {
     const map: Record<string, string> = {};
     for (const m of settings.role_mappings) map[m.key] = m.role_id ?? '';
     setMappings(map);
+    setIntegrations(settings.integrations);
+    setIntegrationForm({
+      clientId: settings.integrations.fields.discord_client_id.value,
+      guildId: settings.integrations.fields.discord_guild_id.value,
+      kingId: settings.integrations.fields.king_discord_id.value,
+      clientSecret: '',
+      botToken: '',
+    });
+    setClearSecret({ clientSecret: false, botToken: false });
   }, []);
 
   const load = useCallback(async () => {
@@ -239,10 +269,46 @@ export default function AdminSettings() {
     }
   };
 
+  const saveIntegrationSettings = async () => {
+    setBusy('integrations');
+    setError(null);
+    setNotice(null);
+    const body: Record<string, unknown> = {
+      discord_client_id: integrationForm.clientId.trim(),
+      discord_guild_id: integrationForm.guildId.trim(),
+      king_discord_id: integrationForm.kingId.trim(),
+    };
+    if (clearSecret.clientSecret) body.discord_client_secret = null;
+    else if (integrationForm.clientSecret.trim()) body.discord_client_secret = integrationForm.clientSecret.trim();
+    if (clearSecret.botToken) body.discord_bot_token = null;
+    else if (integrationForm.botToken.trim()) body.discord_bot_token = integrationForm.botToken.trim();
+    try {
+      const res = await api<{ integrations: IntegrationStatus }>('/api/admin/settings/integrations', { method: 'PUT', csrf, body });
+      setData((prev) => (prev ? { ...prev, integrations: res.integrations } : prev));
+      setIntegrations(res.integrations);
+      setIntegrationForm((prev) => ({
+        ...prev,
+        clientId: res.integrations.fields.discord_client_id.value,
+        guildId: res.integrations.fields.discord_guild_id.value,
+        kingId: res.integrations.fields.king_discord_id.value,
+        clientSecret: '',
+        botToken: '',
+      }));
+      setClearSecret({ clientSecret: false, botToken: false });
+      setNotice({ tone: 'green', text: 'Discord integration settings saved. They are used immediately for sign-in, role sync and direct messages.' });
+    } catch (err) {
+      if (err instanceof ApiError) setError({ message: err.message, details: err.details });
+      else setError({ message: 'The integration settings could not be saved.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const tabs: { key: Tab; label: string }[] = [
     { key: 'services', label: 'Services, questions and criteria' },
     { key: 'expiry', label: 'Expiry and reminders' },
     { key: 'roles', label: 'Discord role mappings' },
+    { key: 'integrations', label: 'Discord and integrations' },
     { key: 'audit', label: 'Audit log' },
   ];
 
@@ -339,7 +405,7 @@ export default function AdminSettings() {
                   <div>
                     <label className="label" htmlFor="svc-reviewer">Decision authority</label>
                     <select id="svc-reviewer" className="input" value={current.min_reviewer_level ?? 2} onChange={(e) => patchService(current.code, { min_reviewer_level: Number(e.target.value) })}>
-                      <option value={2}>Level 2+ · Immigration Officer</option>
+                      <option value={2}>Level 2+ · Officer</option>
                       <option value={3}>Level 3+ · Senior Officer / King (sensitive)</option>
                     </select>
                   </div>
@@ -348,7 +414,7 @@ export default function AdminSettings() {
                     Renewals allowed
                   </label>
                   <div>
-                    <label className="label" htmlFor="svc-validity">Validity (days) <span className="font-normal text-muted">· visas only</span></label>
+                    <label className="label" htmlFor="svc-validity">Validity (days) <span className="font-normal text-muted">· visas and licences; empty = permanent</span></label>
                     <input id="svc-validity" type="number" min={1} className="input" value={current.validity_days ?? ''} onChange={(e) => patchService(current.code, { validity_days: numOrNull(e.target.value) })} />
                   </div>
                   <div>
@@ -531,6 +597,135 @@ export default function AdminSettings() {
             </label>
             <button type="button" className="btn-primary" onClick={saveMappings} disabled={busy !== null}>
               {busy === 'roles' ? 'Saving…' : 'Save role mappings'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* ------------------------------------------------------------ Integrations */}
+      {tab === 'integrations' && integrations && (
+        <section className="card max-w-4xl">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Discord and integrations</h2>
+              <p className="text-xs text-muted">
+                Save Discord settings here instead of Cloudflare environment variables and secrets. A value saved here is used first; an environment value is used when nothing is saved here. Secret values cannot be read back after saving.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-5 p-5">
+            <div className="flex flex-wrap gap-2">
+              <span className={`badge ${integrations.discord_ready ? 'bg-royal-green text-white' : 'border border-royal-burgundy/25 bg-royal-burgundy-tint text-royal-burgundy'}`}>
+                Discord sign-in: {integrations.discord_ready ? 'ready' : 'not ready'}
+              </span>
+              <span className={`badge ${integrations.bot_ready ? 'bg-royal-green text-white' : 'border border-royal-burgundy/25 bg-royal-burgundy-tint text-royal-burgundy'}`}>
+                Bot role sync and direct messages: {integrations.bot_ready ? 'ready' : 'not ready'}
+              </span>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2">
+              <div>
+                <label htmlFor="int-client-id" className="label">Discord Client ID (Application ID)</label>
+                <input
+                  id="int-client-id"
+                  className="input font-mono text-sm"
+                  value={integrationForm.clientId}
+                  onChange={(e) => setIntegrationForm((prev) => ({ ...prev, clientId: e.target.value.trim() }))}
+                  placeholder="e.g. 123456789012345678"
+                />
+                <div className="mt-1.5">
+                  <SourceBadge source={integrations.fields.discord_client_id.source} />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="int-guild-id" className="label">Discord Server (Guild) ID</label>
+                <input
+                  id="int-guild-id"
+                  className="input font-mono text-sm"
+                  inputMode="numeric"
+                  value={integrationForm.guildId}
+                  onChange={(e) => setIntegrationForm((prev) => ({ ...prev, guildId: e.target.value.replace(/[^0-9]/g, '') }))}
+                  placeholder="e.g. 123456789012345678"
+                />
+                <div className="mt-1.5">
+                  <SourceBadge source={integrations.fields.discord_guild_id.source} />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="int-client-secret" className="label">Discord Client Secret</label>
+                <input
+                  id="int-client-secret"
+                  type="password"
+                  autoComplete="off"
+                  className="input font-mono text-sm"
+                  placeholder={secretPlaceholder(integrations.fields.discord_client_secret)}
+                  value={integrationForm.clientSecret}
+                  onChange={(e) => setIntegrationForm((prev) => ({ ...prev, clientSecret: e.target.value }))}
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <SourceBadge source={integrations.fields.discord_client_secret.source} />
+                  {integrations.fields.discord_client_secret.stored && (
+                    <label className="flex items-center gap-1.5 text-xs text-ink/70">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#006A44]"
+                        checked={clearSecret.clientSecret}
+                        onChange={(e) => setClearSecret((prev) => ({ ...prev, clientSecret: e.target.checked }))}
+                      />
+                      Remove saved value
+                    </label>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="int-bot-token" className="label">Discord Bot Token</label>
+                <input
+                  id="int-bot-token"
+                  type="password"
+                  autoComplete="off"
+                  className="input font-mono text-sm"
+                  placeholder={secretPlaceholder(integrations.fields.discord_bot_token)}
+                  value={integrationForm.botToken}
+                  onChange={(e) => setIntegrationForm((prev) => ({ ...prev, botToken: e.target.value }))}
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <SourceBadge source={integrations.fields.discord_bot_token.source} />
+                  {integrations.fields.discord_bot_token.stored && (
+                    <label className="flex items-center gap-1.5 text-xs text-ink/70">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#006A44]"
+                        checked={clearSecret.botToken}
+                        onChange={(e) => setClearSecret((prev) => ({ ...prev, botToken: e.target.checked }))}
+                      />
+                      Remove saved value
+                    </label>
+                  )}
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <label htmlFor="int-king-id" className="label">King / Super Administrator Discord user ID</label>
+                <input
+                  id="int-king-id"
+                  className="input font-mono text-sm"
+                  inputMode="numeric"
+                  value={integrationForm.kingId}
+                  onChange={(e) => setIntegrationForm((prev) => ({ ...prev, kingId: e.target.value.replace(/[^0-9]/g, '') }))}
+                  placeholder="Optional"
+                />
+                <p className="mt-1 text-xs text-muted">This account becomes King (level 4) when it signs in. If it is empty, the first account that signs in becomes King.</p>
+                <div className="mt-1.5">
+                  <SourceBadge source={integrations.fields.king_discord_id.source} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-parchment/50 px-5 py-4">
+            <p className="max-w-md text-xs text-muted">
+              Cloudflare account credentials are still needed outside the app, to deploy the Worker. Discord settings are kept in the portal database.
+            </p>
+            <button type="button" className="btn-primary" onClick={saveIntegrationSettings} disabled={busy !== null}>
+              {busy === 'integrations' ? 'Saving…' : 'Save integration settings'}
             </button>
           </div>
         </section>

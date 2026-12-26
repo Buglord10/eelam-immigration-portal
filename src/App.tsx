@@ -1,8 +1,16 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Flag } from './components/ui';
+import GovHome from './pages/GovHome';
+import Services from './pages/Services';
+import Government from './pages/Government';
+import News from './pages/News';
+import NewsArticle from './pages/NewsArticle';
+import Laws from './pages/Laws';
+import Contact from './pages/Contact';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import Setup from './pages/Setup';
 import Onboarding from './pages/Onboarding';
 import Verify from './pages/Verify';
 import Dashboard from './pages/Dashboard';
@@ -27,7 +35,7 @@ function NotFound() {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link to="/" className="btn-primary">Return to the homepage</Link>
-          <Link to="/dashboard" className="btn-outline">Go to my dashboard</Link>
+          <Link to="/services" className="btn-outline">Find a service</Link>
         </div>
       </section>
     </Layout>
@@ -37,14 +45,26 @@ function NotFound() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/onboarding" element={<Onboarding />} />
-      <Route path="/verify" element={<Verify />} />
-      <Route path="/verify/:code" element={<Verify />} />
-      <Route path="/dashboard" element={<Dashboard />} />
-      <Route path="/apply" element={<Apply />} />
-      <Route path="/applications/:id" element={<ApplicationDetail />} />
+      {/* Public pages share the Government header and footer. */}
+      <Route element={<Layout />}>
+        <Route path="/" element={<GovHome />} />
+        <Route path="/services" element={<Services />} />
+        <Route path="/government" element={<Government />} />
+        <Route path="/news" element={<News />} />
+        <Route path="/news/:slug" element={<NewsArticle />} />
+        <Route path="/laws" element={<Laws />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/immigration" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/verify" element={<Verify />} />
+        <Route path="/verify/:code" element={<Verify />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/apply" element={<Apply />} />
+        <Route path="/applications/:id" element={<ApplicationDetail />} />
+      </Route>
+      {/* Admin pages use their own header with the officer tabs. */}
       <Route path="/admin" element={<AdminApplications />} />
       <Route path="/admin/applications/:id" element={<AdminApplicationDetail />} />
       <Route path="/admin/register" element={<AdminRegister />} />

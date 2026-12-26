@@ -214,7 +214,7 @@ export default function Home() {
                   Login with Discord
                 </Link>
               )}
-              <Link to="/#services" className="btn px-5 py-3 text-base text-ivory/90 hover:bg-white/10">
+              <Link to="/immigration#services" className="btn px-5 py-3 text-base text-ivory/90 hover:bg-white/10">
                 Explore services
               </Link>
             </div>
