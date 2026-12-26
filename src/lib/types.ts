@@ -14,7 +14,8 @@ export interface QuestionDef {
 
 export interface ServiceDef {
   code: string;
-  category: 'citizenship' | 'visa' | 'residency';
+  category: string;
+  authority?: string;
   name: string;
   summary: string;
   description: string;
@@ -35,8 +36,75 @@ export interface ServiceDef {
 
 export interface PublicConfig {
   authority: { name: string; kingdom: string; flag: string };
+  government?: { name: string; kingdom: string; flag: string };
   services: ServiceDef[];
   reminders: { days: number[]; info_request_days: number };
+  demo_mode?: boolean;
+}
+
+export interface Department {
+  slug: string;
+  name: string;
+  lead: string;
+  description: string;
+  responsibilities: string[];
+  categories: string[];
+  email: string;
+  address: string;
+  hours: string;
+}
+
+export interface NewsItem {
+  slug: string;
+  title: string;
+  date: string;
+  department: string;
+  summary: string;
+  body: string[];
+}
+
+export interface LawItem {
+  chapter: string;
+  title: string;
+  year: number;
+  summary: string;
+}
+
+export interface Office {
+  name: string;
+  department: string;
+  address: string;
+  hours: string;
+  email: string;
+}
+
+export interface PublicContent {
+  government: { name: string; motto: string };
+  departments: Department[];
+  news: NewsItem[];
+  laws: LawItem[];
+  offices: Office[];
+}
+
+export type SettingSource = 'settings' | 'environment' | 'none';
+
+export interface IntegrationStatus {
+  fields: {
+    discord_client_id: { value: string; source: SettingSource };
+    discord_guild_id: { value: string; source: SettingSource };
+    king_discord_id: { value: string; source: SettingSource };
+    discord_client_secret: { stored: boolean; configured: boolean; source: SettingSource };
+    discord_bot_token: { stored: boolean; configured: boolean; source: SettingSource };
+  };
+  discord_ready: boolean;
+  bot_ready: boolean;
+}
+
+export interface SetupStatus {
+  needs_setup: boolean;
+  users: number;
+  discord_configured: boolean;
+  demo_mode: boolean;
 }
 
 export interface ApplicationSummary {

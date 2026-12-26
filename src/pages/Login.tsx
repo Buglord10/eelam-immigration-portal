@@ -1,13 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Flag, Spinner } from '../components/ui';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import type { PublicConfig, SetupStatus } from '../lib/types';
+
+const DEMO_ACCOUNTS = [
+  { persona: 'applicant', title: 'Applicant', name: 'Alex Applicant', note: 'Apply for services and track your applications.' },
+  { persona: 'officer', title: 'Immigration Officer', name: 'Morgan Officer', note: 'Review and decide standard applications.' },
+  { persona: 'senior', title: 'Senior Officer', name: 'Sofia Senior', note: 'Decide citizenship and residency applications.' },
+  { persona: 'king', title: 'King / Super Administrator', name: 'King Eelam', note: 'Full access, officers and settings.' },
+];
 
 const ERRORS: Record<string, string> = {
   discord_denied: 'You cancelled the Discord authorisation. Nothing was changed.',
   oauth_state: 'Your sign-in session expired or was not valid. Please try again.',
   oauth_exchange: 'Discord did not complete the sign-in. Please try again in a moment.',
-  not_configured: 'Discord sign-in is not configured yet. Ask the administrator to set DISCORD_CLIENT_ID.',
+  not_configured: 'Discord sign-in is not configured yet. Ask the administrator to add the Discord settings in Admin -> Settings -> Discord and integrations.',
 };
 
 function DiscordIcon() {
@@ -23,6 +32,25 @@ export default function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const errorCode = params.get('error');
+  const [config, setConfig] = useState<PublicConfig | null>(null);
+  const [setup, setSetup] = useState<SetupStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<PublicConfig>('/api/public/config')
+      .then((data) => {
+        if (active) setConfig(data);
+      })
+      .catch(() => undefined);
+    api<SetupStatus>('/api/setup/status')
+      .then((data) => {
+        if (active) setSetup(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!loading && me?.authenticated) {
@@ -40,15 +68,17 @@ export default function Login() {
             <Flag className="h-32 w-auto sm:h-40" />
           </div>
           <p className="mt-5 text-[11px] font-bold tracking-[0.22em] text-royal-gold uppercase">Official flag of the Kingdom of Eelam</p>
-          <p className="mt-2 font-display text-2xl font-bold text-white">Immigration and Citizenship Authority</p>
-          <p className="mt-1 text-sm text-ivory/75">Secure applicant and officer portal</p>
+          <p className="mt-2 font-display text-2xl font-bold text-white">Government of the Kingdom of Eelam</p>
+          <p className="mt-1 text-sm text-ivory/75">Secure portal for citizens, applicants and officers</p>
         </div>
 
         <div className="px-6 py-9 sm:px-10">
           <p className="kicker text-royal-green">My Account</p>
           <h1 className="mt-2 font-display text-3xl font-bold text-royal-burgundy">Sign in to the Portal</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Use your Discord account to sign in. The Authority uses your Discord user ID as your identity. Your username can change, so it is never used to identify you.
+            {config?.demo_mode
+              ? 'This is a demo preview. Sign in as one of the test accounts below. Discord sign-in is switched off.'
+              : 'Use your Discord account to sign in. The Government uses your Discord user ID as your identity. Your username can change, so it is never used to identify you.'}
           </p>
 
           {errorCode && (
@@ -57,25 +87,63 @@ export default function Login() {
             </div>
           )}
 
-          <a href="/api/auth/login" className="btn-gold mt-6 w-full py-3.5 text-base">
-            <DiscordIcon />
-            Login with Discord
-          </a>
+          {config === null ? (
+            <div className="mt-6 h-12 w-full animate-pulse rounded-lg bg-parchment" aria-hidden="true" />
+          ) : config.demo_mode ? (
+            <div className="mt-6">
+              <p className="kicker text-royal-green">Demo accounts</p>
+              <p className="mt-1.5 text-sm text-muted">Choose a role to open the portal.</p>
+              <div className="mt-4 grid gap-2.5">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <form key={account.persona} method="post" action="/api/auth/demo">
+                    <input type="hidden" name="persona" value={account.persona} />
+                    <button type="submit" className="w-full rounded-lg border border-royal-green/25 bg-white px-4 py-3 text-left transition-colors hover:border-royal-green hover:bg-royal-green-tint">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-royal-burgundy">{account.title}</span>
+                        <span className="text-xs text-muted">{account.name}</span>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">{account.note}</span>
+                    </button>
+                  </form>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted">
+                Demo data is stored in a local test database. Nothing here affects the live Kingdom services.
+              </p>
+            </div>
+          ) : setup?.needs_setup ? (
+            <div className="mt-6 rounded-xl border border-royal-gold/60 bg-royal-gold-tint p-5">
+              <p className="font-display text-lg font-bold text-royal-burgundy">First-time setup</p>
+              <p className="mt-1 text-sm text-ink/80">
+                The portal has no accounts yet and Discord sign-in is not configured. Open the setup page to add your Discord settings in the app.
+              </p>
+              <Link to="/setup" className="btn-primary mt-4 w-full justify-center">
+                Open the setup page
+              </Link>
+            </div>
+          ) : (
+            <a href="/api/auth/login" className="btn-gold mt-6 w-full py-3.5 text-base">
+              <DiscordIcon />
+              Login with Discord
+            </a>
+          )}
 
-          <div className="mt-6 space-y-3 text-sm text-ink/75">
-            <p className="flex gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
-              First time here? Signing in creates your applicant record automatically.
-            </p>
-            <p className="flex gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
-              After the first sign-in you link your Minecraft username and full name.
-            </p>
-            <p className="flex gap-2.5">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
-              The Authority only reads your basic Discord profile (ID, username and avatar). It never posts as you.
-            </p>
-          </div>
+          {!config?.demo_mode && (
+            <div className="mt-6 space-y-3 text-sm text-ink/75">
+              <p className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
+                First time here? Signing in creates your applicant record automatically.
+              </p>
+              <p className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
+                After the first sign-in you link your Minecraft username and full name.
+              </p>
+              <p className="flex gap-2.5">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-royal-gold" aria-hidden="true" />
+                The Authority only reads your basic Discord profile (ID, username and avatar). It never posts as you.
+              </p>
+            </div>
+          )}
 
           <div className="mt-7 border-t border-line pt-5 text-xs text-muted">
             <p>

@@ -53,7 +53,7 @@ export interface ApplicationRow {
   id: string;
   reference: string;
   user_id: string;
-  service_category: 'citizenship' | 'visa' | 'residency';
+  service_category: string;
   service_type: string;
   service_name: string;
   status: string;

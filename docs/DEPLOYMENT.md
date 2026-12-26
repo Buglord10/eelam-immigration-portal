@@ -10,7 +10,7 @@ You need:
 - **Git** (optional, for GitHub)
 - The official flag file included at `public/assets/kingdom-of-eelam-flag.png`
 
-> Never commit secrets. `.dev.vars` is git-ignored. Production secrets are set with `wrangler secret put`, never in `wrangler.jsonc` or the frontend.
+> Never commit secrets. `.dev.vars` is git-ignored. Discord settings are entered in the app (on the `/setup` page or in **Admin → Settings → Discord and integrations**), so you do not need to add them as Cloudflare secrets. Cloudflare secrets (`wrangler secret put`) still work as an optional fallback.
 
 ---
 
@@ -76,28 +76,19 @@ When prompted, confirm with `y`. This creates all tables and inserts the seven d
    - Immigration Officer
    Right-click each role → **Copy Role ID**. You will paste these IDs into the portal in step 12.
 
-## 6. Set Worker vars and secrets
+## 6. Discord settings (entered in the app)
 
-Edit `wrangler.jsonc` → `vars`:
+You do not need to add Discord values as Cloudflare secrets or edit `wrangler.jsonc` for them. After the first deploy, open `https://<worker-url>/setup` and paste:
 
-```jsonc
-"vars": {
-  "DISCORD_CLIENT_ID": "your_application_id",
-  "DISCORD_GUILD_ID": "your_server_id",
-  "ENVIRONMENT": "production"
-}
-```
+- **Discord Client ID** (Application ID from step 5.1)
+- **Discord Client Secret** (step 5.2)
+- **Discord Bot Token** (step 5.4) — optional at first, needed for role sync and DMs
+- **Discord Server (Guild) ID** (step 5.6)
+- **King Discord user ID** (optional, step 5.6) — leave it empty and the first account that signs in becomes King
 
-Then set the secrets (each command asks for the value; paste it and press Enter):
+The setup page also shows the exact OAuth2 Redirect URL to add in Discord (`https://<worker-url>/api/auth/callback`). The values are stored in the portal database, and you can change them later in **Admin → Settings → Discord and integrations**. Secret values are never shown again after saving.
 
-```bash
-npx wrangler secret put DISCORD_CLIENT_SECRET
-npx wrangler secret put DISCORD_BOT_TOKEN
-npx wrangler secret put SESSION_SECRET        # generate: openssl rand -hex 32
-npx wrangler secret put KING_DISCORD_ID       # your Discord user ID
-```
-
-`KING_DISCORD_ID` is the account that becomes **King / Super Administrator (level 4)** when it first signs in. Only one ID is supported here; after the first login the King can promote others from **Admin → Officers**.
+Optional: the same values can still be set as Cloudflare environment variables or secrets (`DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `KING_DISCORD_ID`). A value saved in the app takes priority; an environment value is used when nothing is saved in the app. `SESSION_SECRET` is not needed: sessions use random tokens stored hashed in D1.
 
 ## 7. Check the official flag image
 
@@ -125,14 +116,16 @@ Cloudflare dashboard → Workers & Pages → `koe-immigration-portal` → **Sett
 
 ## 9. First login (King bootstrap)
 
-1. Open `https://<worker-url>/login` and click **Login with Discord**. Approve the Discord prompt.
-2. Because your Discord user ID equals `KING_DISCORD_ID`, your account is promoted to level 4 automatically.
-3. Complete onboarding: enter your Minecraft username.
-4. Open **Admin** in the header. You should see all tabs: Applications, Register, Statistics, Officers, Settings.
+1. Open `https://<worker-url>/setup` and save your Discord settings (see step 6).
+2. Click **Login with Discord** and approve the Discord prompt.
+3. Your account is promoted to level 4 automatically: either because your Discord user ID matches the King Discord user ID, or because it is the first account when no King ID is set.
+4. Complete onboarding: enter your Minecraft username.
+5. Open **Admin** in the header. You should see all tabs: Applications, National Register, Statistics, Officers, Settings.
 
-If login fails, check:
+If you have already signed in, you can change the Discord values in **Admin → Settings → Discord and integrations**. If login fails, check:
 - Redirect URL in Discord exactly matches `https://<worker-url>/api/auth/callback` (no trailing slash)
-- `DISCORD_CLIENT_ID` in `wrangler.jsonc` (redeploy after changes) and the secrets are set (`npx wrangler secret list`)
+- The Discord Client ID and Client Secret saved on `/setup` or in Settings → Discord and integrations are correct
+- Optional environment values: `npx wrangler secret list` and `wrangler.jsonc` vars
 - `APP_URL` is not set to a different host
 
 ## 10. Configure Discord role mappings
@@ -178,11 +171,11 @@ git remote add origin https://github.com/<you>/<repo>.git
 git push -u origin main
 ```
 
-The workflow in `.github/workflows/ci.yml` runs typecheck, tests and build on every push/PR. Automatic deployment is disabled by default. To enable it, add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and uncomment the deploy step in the workflow. `wrangler.jsonc` contains your real `database_id` (not a secret) so the deploy step in CI uses it directly.
+The workflow in `.github/workflows/ci.yml` runs typecheck, tests and build on every push/PR. Automatic deployment is disabled by default. To enable it, add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and uncomment the deploy step in the workflow. `wrangler.jsonc` contains your real `database_id` (not a secret) so the deploy step in CI uses it directly. These two Cloudflare values are the only secrets GitHub needs: all Discord settings are entered in the app.
 
 ## Local development with real Discord login
 
-1. `cp .dev.vars.example .dev.vars` and fill in `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `SESSION_SECRET`, `KING_DISCORD_ID`.
+1. Either start with an empty local database and use the `/setup` page, or `cp .dev.vars.example .dev.vars` and fill in the optional Discord values there. Demo mode (`DEMO_MODE=true`) needs no Discord values at all.
 2. For local tests, keep the Discord redirect URL `http://localhost:8787/api/auth/callback` registered, or leave `APP_URL` unset so the Worker uses the request origin.
 3. If `wrangler.jsonc` already has real IDs, local D1/R2 use local emulated storage automatically. If you have not created real resources yet, put dummy values (`database_id: "local-dev"`) in `wrangler.jsonc` for local work only — never deploy with them.
 4. Run:
@@ -202,6 +195,7 @@ Open <http://localhost:8787>.
 | `Cannot find module 'cloudflare:test'` | Run `npm install`; tests need `@cloudflare/vitest-plugin`. |
 | `wrangler dev` fails with a D1 error | Replace the placeholder `database_id` in `wrangler.jsonc`, and run `npm run db:migrate:local`. |
 | Discord login: `invalid_state` or redirect error | Redirect URL mismatch in the Discord portal, or cookies blocked. Use the exact callback URL. |
+| Login says Discord is not configured | Open `/setup` on a new database, or sign in and set the values in Admin → Settings → Discord and integrations. |
 | Role sync: "Missing role mapping" | Fill in the role ID in Settings → Discord role mappings, then retry the sync from the register record. |
 | Role sync: 403 / "Missing Access" | Bot role is below the role it must manage, or the bot lacks **Manage Roles**. Move the bot role up and retry. |
 | DM failed: "DMs are closed" | The member disabled DMs from server members. The website notification is still delivered; the failure is shown on the record. |

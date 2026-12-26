@@ -1,23 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Flag, LevelBadge } from './ui';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
-  { label: 'Citizenship', to: '/#citizenship' },
-  { label: 'Visas', to: '/#visas' },
-  { label: 'Residency', to: '/#residency' },
-  { label: 'Immigration Information', to: '/#information' },
-  { label: 'FAQs', to: '/#faqs' },
+  { label: 'Services', to: '/services' },
+  { label: 'Government', to: '/government' },
+  { label: 'News', to: '/news' },
+  { label: 'Laws', to: '/laws' },
+  { label: 'Contact', to: '/contact' },
 ];
 
 function useActiveNav() {
   const location = useLocation();
   return (to: string): boolean => {
-    const [path, hash = ''] = to.split('#');
-    if (location.pathname !== path) return false;
-    return (location.hash || '') === (hash ? `#${hash}` : '');
+    if (to === '/') return location.pathname === '/';
+    return location.pathname === to || location.pathname.startsWith(`${to}/`);
   };
 }
 
@@ -49,18 +48,18 @@ export function Header() {
         <div className="container-page flex h-8 items-center justify-between text-[11px] tracking-wide sm:text-xs">
           <span className="flex items-center gap-2">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-royal-gold" aria-hidden="true" />
-            An official service of the Kingdom of Eelam
+            An official website of the Government of the Kingdom of Eelam
           </span>
-          <span className="hidden sm:inline">Immigration and Citizenship Authority</span>
+          <span className="hidden sm:inline">Government of the Kingdom of Eelam</span>
         </div>
       </div>
       <div className="border-b border-line bg-ivory/95 backdrop-blur">
         <div className="container-page flex h-[72px] items-center justify-between gap-4">
-          <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="Immigration and Citizenship Authority — Kingdom of Eelam, home">
+          <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="Government of the Kingdom of Eelam — home">
             <Flag className="h-12 w-auto shrink-0" />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate font-display text-[15px] font-bold text-royal-burgundy sm:text-lg">Immigration and Citizenship Authority</span>
-              <span className="block text-[10px] font-bold tracking-[0.22em] text-royal-green uppercase sm:text-xs">Kingdom of Eelam</span>
+              <span className="block truncate font-display text-[15px] font-bold text-royal-burgundy sm:text-lg">Government of the Kingdom of Eelam</span>
+              <span className="block text-[10px] font-bold tracking-[0.22em] text-royal-green uppercase sm:text-xs">Official public services portal</span>
             </span>
           </Link>
 
@@ -96,7 +95,7 @@ export function Header() {
               </>
             ) : (
               <Link to="/login" className="btn-gold btn-sm">
-                Login with Discord
+                Sign in
               </Link>
             )}
           </div>
@@ -146,7 +145,7 @@ export function Header() {
                 </>
               ) : (
                 <Link to="/login" onClick={() => setOpen(false)} className="btn-gold w-full">
-                  Login with Discord
+                  Sign in
                 </Link>
               )}
             </nav>
@@ -167,66 +166,66 @@ export function Footer() {
           <div className="flex items-center gap-3">
             <Flag className="h-12 w-auto" />
             <div className="leading-tight">
-              <p className="font-display text-base font-bold text-white">Immigration and Citizenship Authority</p>
+              <p className="font-display text-base font-bold text-white">Government of the Kingdom of Eelam</p>
               <p className="text-[11px] font-bold tracking-[0.2em] text-royal-gold uppercase">Kingdom of Eelam</p>
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-ivory/70">
-            The official authority for citizenship, visas, work permits and permanent residency in the Kingdom of Eelam. Every decision is recorded in the National Immigration Register.
+            One official portal for every public service in the Kingdom of Eelam: civil registry, immigration, business, land, health, education and transport. Every decision is recorded and can be checked.
           </p>
         </div>
         <div>
-          <h3 className="kicker text-royal-gold">Services</h3>
+          <h3 className="kicker text-royal-gold">Public services</h3>
           <ul className="mt-3 space-y-2 text-sm">
-            <li><Link to="/#citizenship" className="hover:text-royal-gold">Citizenship</Link></li>
-            <li><Link to="/#visas" className="hover:text-royal-gold">Visas and Work Permits</Link></li>
-            <li><Link to="/#residency" className="hover:text-royal-gold">Permanent Residency</Link></li>
+            <li><Link to="/services" className="hover:text-royal-gold">All services</Link></li>
+            <li><Link to="/immigration" className="hover:text-royal-gold">Immigration and Citizenship</Link></li>
+            <li><Link to="/verify" className="hover:text-royal-gold">Verify a document</Link></li>
             <li><Link to={me?.authenticated ? '/apply' : '/login'} className="hover:text-royal-gold">Apply now</Link></li>
           </ul>
         </div>
         <div>
-          <h3 className="kicker text-royal-gold">The Authority</h3>
+          <h3 className="kicker text-royal-gold">Government</h3>
           <ul className="mt-3 space-y-2 text-sm">
-            <li><Link to="/#information" className="hover:text-royal-gold">Immigration Information</Link></li>
-            <li><Link to="/#faqs" className="hover:text-royal-gold">FAQs</Link></li>
-            <li><Link to="/verify" className="hover:text-royal-gold">Verify a document</Link></li>
+            <li><Link to="/government" className="hover:text-royal-gold">Ministries and departments</Link></li>
+            <li><Link to="/news" className="hover:text-royal-gold">News and announcements</Link></li>
+            <li><Link to="/laws" className="hover:text-royal-gold">Laws and gazette</Link></li>
             <li><Link to={me?.authenticated ? '/dashboard' : '/login'} className="hover:text-royal-gold">My Account</Link></li>
           </ul>
         </div>
         <div>
           <h3 className="kicker text-royal-gold">Contact</h3>
           <ul className="mt-3 space-y-2 text-sm text-ivory/80">
-            <li>Immigration Office, Royal Capital</li>
+            <li>Royal Capital</li>
             <li>Kingdom of Eelam</li>
             <li>
-              <a href="mailto:immigration@kingdom-of-eelam.example" className="underline decoration-royal-gold/50 underline-offset-4 hover:text-royal-gold">
-                immigration@kingdom-of-eelam.example
+              <a href="mailto:government@kingdom-of-eelam.example" className="underline decoration-royal-gold/50 underline-offset-4 hover:text-royal-gold">
+                government@kingdom-of-eelam.example
               </a>
             </li>
-            <li>Discord: the official Kingdom of Eelam server</li>
+            <li><Link to="/contact" className="hover:text-royal-gold">Offices and contact details</Link></li>
           </ul>
           {!me?.authenticated && (
             <Link to="/login" className="btn-gold btn-sm mt-4">
-              Login with Discord
+              Sign in
             </Link>
           )}
         </div>
       </div>
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col items-start justify-between gap-2 py-4 text-xs text-ivory/55 sm:flex-row sm:items-center">
-          <span>© {new Date().getFullYear()} Kingdom of Eelam — Immigration and Citizenship Authority</span>
-          <span>Official portal · Records held in the National Immigration Register</span>
+          <span>© {new Date().getFullYear()} Kingdom of Eelam — Government of the Kingdom of Eelam</span>
+          <span>Official portal · Public services, records and documents</span>
         </div>
       </div>
     </footer>
   );
 }
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({ children }: { children?: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">{children ?? <Outlet />}</main>
       <Footer />
     </div>
   );
@@ -244,7 +243,7 @@ export function AdminLayout({
   const { me, isSenior, isKing } = useAuth();
   const tabs = [
     { to: '/admin', label: 'Applications', end: true },
-    { to: '/admin/register', label: 'Immigration Register' },
+    { to: '/admin/register', label: 'National Register' },
     { to: '/admin/statistics', label: 'Statistics' },
     ...(isSenior ? [{ to: '/admin/officers', label: 'Officers' }] : []),
     ...(isKing ? [{ to: '/admin/settings', label: 'Settings' }] : []),
@@ -257,7 +256,7 @@ export function AdminLayout({
             <div className="flex items-center gap-3">
               <Flag className="h-11 w-auto" />
               <div>
-                <p className="kicker text-royal-gold">Immigration and Citizenship Authority</p>
+                <p className="kicker text-royal-gold">Government of the Kingdom of Eelam</p>
                 <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">{title}</h1>
               </div>
             </div>

@@ -19,6 +19,13 @@ import {
   saveServices,
   servicesPayloadSchema,
 } from '../config';
+import {
+  getStoredIntegrations,
+  integrationStatus,
+  resolveIntegrations,
+  saveStoredIntegrations,
+  type StoredIntegrations,
+} from '../integrations';
 import { queueAndRunReconcile, retryUserSync } from '../sync';
 import { ApiError, addDaysIso, nowIso, parseJson } from '../http';
 import { getRegisterRecord } from '../records';
@@ -496,8 +503,82 @@ export function registerAdminRoutes(router: Router): void {
   // ------------------------------------------------------------------ Settings (King / Super Administrator only)
   router.get('/api/admin/settings', async (ctx) => {
     await requireOfficer(ctx, 4);
-    const [services, expiry, mappings] = await Promise.all([getServices(ctx.env), getExpirySettings(ctx.env), getRoleMappings(ctx.env)]);
-    return { services, expiry, role_mappings: mappings };
+    const [services, expiry, mappings, resolved, stored] = await Promise.all([
+      getServices(ctx.env),
+      getExpirySettings(ctx.env),
+      getRoleMappings(ctx.env),
+      resolveIntegrations(ctx.env),
+      getStoredIntegrations(ctx.env),
+    ]);
+    return { services, expiry, role_mappings: mappings, integrations: integrationStatus(resolved, stored) };
+  });
+
+  // Discord and other integration settings. Values saved here take priority over
+  // Cloudflare environment variables and secrets. Secret values are write-only.
+  const integrationsPayloadSchema = z.object({
+    discord_client_id: z
+      .string()
+      .trim()
+      .max(100)
+      .regex(/^[A-Za-z0-9_.-]*$/, 'The client ID may only contain letters, numbers, dots, dashes and underscores.')
+      .optional(),
+    discord_guild_id: z
+      .string()
+      .trim()
+      .regex(/^(\d{5,25})?$/, 'A Discord server ID is a 5-25 digit number, or empty.')
+      .optional(),
+    king_discord_id: z
+      .string()
+      .trim()
+      .regex(/^(\d{5,25})?$/, 'A Discord user ID is a 5-25 digit number, or empty.')
+      .optional(),
+    // undefined = keep the saved value, null = remove the saved value, string = save a new value.
+    discord_client_secret: z.string().trim().max(300).nullable().optional(),
+    discord_bot_token: z.string().trim().max(300).nullable().optional(),
+  });
+
+  router.put('/api/admin/settings/integrations', async (ctx) => {
+    const { user: actor } = await requireOfficer(ctx, 4);
+    const body = await parseJson(ctx.request, integrationsPayloadSchema);
+    const stored = await getStoredIntegrations(ctx.env);
+    const next: StoredIntegrations = { ...stored };
+    const changed: string[] = [];
+
+    const plainFields = ['discord_client_id', 'discord_guild_id', 'king_discord_id'] as const;
+    for (const field of plainFields) {
+      const value = body[field];
+      if (value === undefined) continue;
+      const trimmed = value.trim();
+      if (trimmed) next[field] = trimmed;
+      else delete next[field];
+      changed.push(field);
+    }
+    for (const field of ['discord_client_secret', 'discord_bot_token'] as const) {
+      const value = body[field];
+      if (value === undefined) continue;
+      if (value === null || value.trim() === '') delete next[field];
+      else next[field] = value.trim();
+      changed.push(field);
+    }
+
+    await saveStoredIntegrations(ctx.env, next, actor.id);
+    await audit(ctx.env, {
+      actorUserId: actor.id,
+      actorDiscordId: actor.discord_user_id,
+      action: 'settings.integrations_updated',
+      entityType: 'settings',
+      entityId: 'integrations',
+      // Record which fields changed and whether a secret is stored, never the secret values.
+      details: {
+        changed,
+        secrets_stored: {
+          discord_client_secret: Boolean(next.discord_client_secret),
+          discord_bot_token: Boolean(next.discord_bot_token),
+        },
+      },
+    });
+    const [resolved, freshStored] = await Promise.all([resolveIntegrations(ctx.env), getStoredIntegrations(ctx.env)]);
+    return { integrations: integrationStatus(resolved, freshStored) };
   });
 
   router.put('/api/admin/settings/services', async (ctx) => {

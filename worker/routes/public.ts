@@ -1,4 +1,5 @@
 import { getExpirySettings, getServices, publicService } from '../config';
+import { publicContent } from '../content';
 import { ApiError, nowIso, rateLimit } from '../http';
 import type { Router } from '../router';
 import type { DocumentRow } from '../types';
@@ -15,10 +16,19 @@ export function registerPublicRoutes(router: Router): void {
         kingdom: 'Kingdom of Eelam',
         flag: '/assets/kingdom-of-eelam-flag.png',
       },
+      government: {
+        name: 'Government of the Kingdom of Eelam',
+        kingdom: 'Kingdom of Eelam',
+        flag: '/assets/kingdom-of-eelam-flag.png',
+      },
       services: services.filter((s) => s.active).map(publicService),
       reminders: { days: expiry.reminder_days, info_request_days: expiry.info_request_days },
+      demo_mode: env.DEMO_MODE === 'true',
     };
   });
+
+  // Public information about the Government: departments, news, laws and offices.
+  router.get('/api/public/content', async () => publicContent());
 
   // Public document verification. Reveals only what is printed on the document:
   // document number, type, status, dates and the Minecraft username. No Discord ID,

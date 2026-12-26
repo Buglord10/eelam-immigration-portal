@@ -80,7 +80,7 @@ describe('admin settings and configurable policy', () => {
     expect(settings.status).toBe(200);
     originalServices = settings.data.services;
     originalExpiry = settings.data.expiry;
-    expect(originalServices.length).toBe(9);
+    expect(originalServices.length).toBe(21);
     expect(originalExpiry.reminder_days).toEqual([7, 2]);
     expect(settings.data.role_mappings.length).toBe(7);
     expect(settings.data.role_mappings.find((m: any) => m.key === 'citizen').role_id).toBe(ROLE_IDS.citizen);
@@ -180,6 +180,52 @@ describe('admin settings and configurable policy', () => {
     expect(restore.status).toBe(200);
     const audit = await env.DB.prepare(`SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'settings.expiry_updated'`).first<{ c: number }>();
     expect(audit?.c).toBe(2);
+  });
+
+  it('stores Discord integration settings in the app without exposing secret values', async () => {
+    const initial = await king.get('/api/admin/settings');
+    expect(initial.status).toBe(200);
+    // Environment values are the fallback while nothing is saved in the app.
+    expect(initial.data.integrations.discord_ready).toBe(true);
+    expect(initial.data.integrations.fields.discord_client_id.source).toBe('environment');
+    expect(initial.data.integrations.fields.discord_client_secret.source).toBe('environment');
+    expect(JSON.stringify(initial.data.integrations)).not.toContain('test-client-secret');
+    expect(JSON.stringify(initial.data.integrations)).not.toContain('test-bot-token');
+
+    // Only the King can change integration settings.
+    expect((await officer.put('/api/admin/settings/integrations', { discord_guild_id: '222222222222222222' })).status).toBe(403);
+    expect((await senior.put('/api/admin/settings/integrations', { discord_guild_id: '222222222222222222' })).status).toBe(403);
+
+    // Values saved in the app take priority over environment values.
+    const saved = await king.put('/api/admin/settings/integrations', {
+      discord_guild_id: '222222222222222222',
+      discord_client_secret: 'secret-from-settings-123',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.data.integrations.fields.discord_guild_id.source).toBe('settings');
+    expect(saved.data.integrations.fields.discord_guild_id.value).toBe('222222222222222222');
+    expect(saved.data.integrations.fields.discord_client_secret.stored).toBe(true);
+    expect(saved.data.integrations.fields.discord_client_secret.source).toBe('settings');
+    const savedText = JSON.stringify(saved.data);
+    expect(savedText).not.toContain('secret-from-settings-123');
+    expect(savedText).not.toContain('test-client-secret');
+
+    // An invalid server ID is rejected.
+    const invalid = await king.put('/api/admin/settings/integrations', { discord_guild_id: 'not-a-number' });
+    expect(invalid.status).toBe(400);
+
+    // Clearing saved values restores the environment fallback.
+    const cleared = await king.put('/api/admin/settings/integrations', { discord_guild_id: '', discord_client_secret: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.integrations.fields.discord_guild_id.source).toBe('environment');
+    expect(cleared.data.integrations.fields.discord_guild_id.value).toBe('111111111111111111');
+    expect(cleared.data.integrations.fields.discord_client_secret.stored).toBe(false);
+    expect(cleared.data.integrations.fields.discord_client_secret.source).toBe('environment');
+
+    // The audit log records the change, but never a secret value.
+    const audit = await env.DB.prepare(`SELECT * FROM audit_logs WHERE action = 'settings.integrations_updated' ORDER BY created_at ASC`).all<any>();
+    expect(audit.results?.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(audit.results)).not.toContain('secret-from-settings-123');
   });
 });
 

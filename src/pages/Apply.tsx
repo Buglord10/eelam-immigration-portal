@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { CATEGORY_LABELS } from '../lib/format';
-import { ErrorBanner, PageHeader, SignInRequired, Spinner, StatusBadge } from '../components/ui';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { CATEGORY_LABELS, CATEGORY_ORDER, serviceAuthority } from '../lib/format';
+import { ErrorBanner, InfoNote, PageHeader, SignInRequired, Spinner, StatusBadge } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { ApplicationSummary, DashboardData, PublicConfig, ServiceDef } from '../lib/types';
 
 const OPEN = ['draft', 'submitted', 'under_review', 'additional_info_required'];
-const CATEGORY_ORDER: ('citizenship' | 'visa' | 'residency')[] = ['citizenship', 'visa', 'residency'];
 
 export default function Apply() {
   const { me, loading, csrf, refresh } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requested = params.get('service');
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [applications, setApplications] = useState<ApplicationSummary[]>([]);
@@ -69,13 +70,15 @@ export default function Apply() {
   const services = config?.services ?? [];
   const record = dashboard?.record;
   const currentVisaType = dashboard?.current_visa?.visa_type;
+  const selected = requested ? services.find((s) => s.code === requested) : undefined;
+  const orderedCategories = selected ? [selected.category, ...CATEGORY_ORDER.filter((c) => c !== selected.category)] : CATEGORY_ORDER;
 
   return (
     <div className="container-page py-10">
       <PageHeader
         kicker="Apply"
         title="Choose a service"
-        description="Each service has its own questions, requirements, validity and renewal rules. Your answers are saved when you press “Save draft”, so you can finish later."
+        description="Apply for any public service of the Kingdom of Eelam: civil registry, business, land, health, education, transport, and immigration. Each service has its own questions and requirements. Your answers are saved when you press “Save draft”, so you can finish later."
         actions={
           <Link to="/dashboard" className="btn-outline btn-sm">
             Back to dashboard
@@ -89,11 +92,19 @@ export default function Apply() {
         </div>
       )}
 
+      {selected && (
+        <div className="mb-6">
+          <InfoNote>
+            Selected service: <strong>{selected.name}</strong> ({serviceAuthority(selected)}). It is shown first below.
+          </InfoNote>
+        </div>
+      )}
+
       {dataLoading && <Spinner label="Loading services…" />}
 
       {!dataLoading && (
         <div className="space-y-9">
-          {CATEGORY_ORDER.map((category) => {
+          {orderedCategories.map((category) => {
             const group = services.filter((s) => s.category === category);
             if (group.length === 0) return null;
             return (
@@ -108,7 +119,7 @@ export default function Apply() {
                     const renewable = applications.filter((a) => a.service_type === service.code && a.can_renew);
                     const isCitizen = record?.citizenship_status === 'citizen';
                     const isResident = record?.residency_status === 'permanent_resident';
-                    const blockedByCitizenship = isCitizen && service.category !== 'citizenship';
+                    const blockedByCitizenship = isCitizen && (service.category === 'visa' || service.category === 'residency');
                     const blockedByResidency = service.category === 'residency' && isResident;
                     const blockedByActiveVisa = service.category === 'visa' && currentVisaType === service.code;
                     const alreadyCitizen = service.category === 'citizenship' && isCitizen;
@@ -116,10 +127,11 @@ export default function Apply() {
                     const latestRenewable = renewable[0];
 
                     return (
-                      <article key={service.code} className="card flex h-full flex-col p-5">
+                      <article key={service.code} id={`service-${service.code}`} className={`card flex h-full flex-col p-5 ${selected?.code === service.code ? 'ring-2 ring-royal-gold' : ''}`}>
+                        <p className="text-[11px] font-bold tracking-wider text-royal-green uppercase">{serviceAuthority(service)}</p>
                         <div className="flex items-start justify-between gap-3">
                           <h3 className="font-display text-lg leading-tight font-bold text-royal-green">{service.name}</h3>
-                          {service.category === 'visa' && service.validity_days && (
+                          {service.validity_days && service.category !== 'citizenship' && service.category !== 'residency' && (
                             <span className="badge shrink-0 border border-royal-gold/60 bg-royal-gold-tint text-ink/85">{service.validity_days} days</span>
                           )}
                         </div>

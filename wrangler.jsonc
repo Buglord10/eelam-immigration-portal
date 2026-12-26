@@ -30,9 +30,9 @@
   "triggers": {
     "crons": ["0 * * * *"]
   },
+  // Discord values are optional here: set them in the app on the /setup page or in
+  // Admin -> Settings -> Discord and integrations. A value saved in the app wins.
   "vars": {
-    "DISCORD_CLIENT_ID": "REPLACE_WITH_DISCORD_CLIENT_ID",
-    "DISCORD_GUILD_ID": "REPLACE_WITH_DISCORD_GUILD_ID",
     "ENVIRONMENT": "production"
   }
 }
