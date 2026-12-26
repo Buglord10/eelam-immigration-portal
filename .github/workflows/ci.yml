@@ -21,7 +21,7 @@ jobs:
       - name: Typecheck (frontend + worker + tests)
         run: npm run typecheck
 
-      - name: Integration tests (workerd, D1, R2, fake Discord)
+      - name: Integration tests (workerd, D1, fake Discord)
         run: npm test
 
       - name: Production build

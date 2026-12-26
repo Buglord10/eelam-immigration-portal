@@ -2,7 +2,7 @@
   "name": "eelam-immigration-portal",
   "private": true,
   "version": "1.0.0",
-  "description": "Kingdom of Eelam Immigration and Citizenship Portal - Cloudflare Workers + D1 + R2 + React",
+  "description": "Kingdom of Eelam Immigration and Citizenship Portal - Cloudflare Workers + D1 + React",
   "type": "module",
   "scripts": {
     "dev": "vite",

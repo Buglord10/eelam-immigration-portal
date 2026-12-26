@@ -2,7 +2,6 @@
 // Secrets are set with `wrangler secret put` and are never stored in the repository.
 export interface Env {
   DB: D1Database;
-  DOCUMENTS: R2Bucket;
   ASSETS: Fetcher;
 
   // Optional environment values. Discord settings can also be saved in the app

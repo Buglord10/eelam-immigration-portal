@@ -6,8 +6,7 @@ The whole product is **one Cloudflare Worker**:
 
 - **React + TypeScript + Tailwind CSS** frontend (built with Vite, served as Worker static assets from `./dist`)
 - **Worker API** (`/api/*`) written in TypeScript
-- **Cloudflare D1** (SQLite) for all data
-- **Cloudflare R2** for uploaded files and archived official documents
+- **Cloudflare D1** (SQLite) for all data, including uploaded files (stored as binary chunks)
 - **Cron trigger** (every hour) for visa/permit expiry, reminders, role sync retries and session cleanup
 - **Discord OAuth2** (Authorization Code + PKCE, server-side) for login and **Discord Bot API** for role synchronisation and direct messages
 
@@ -42,7 +41,7 @@ The UI and official documents reference `/assets/kingdom-of-eelam-flag.png`. The
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Vite dev server with hot reload (port 5173, proxies `/api` to 8787) |
-| `npm run dev:worker` | Local Worker with D1, R2, cron and built frontend (port 8787) |
+| `npm run dev:worker` | Local Worker with D1, cron and built frontend (port 8787) |
 | `npm run build` | Typecheck the frontend and build `./dist` |
 | `npm run preview` | Build, then run the Worker locally on port 8787 |
 | `npm run typecheck` | Typecheck frontend and worker (including tests) |
@@ -98,10 +97,10 @@ src/                    React frontend
   pages/                Public, applicant and admin pages
   components/           Layout and UI primitives
   lib/                  API client, auth context, types, formatting
-tests/                  Vitest integration tests (real workerd, D1, R2, fake Discord)
+tests/                  Vitest integration tests (real workerd, D1, fake Discord)
 docs/                   Architecture, database schema, deployment guide
 public/assets/          Official flag image (kingdom-of-eelam-flag.png)
-wrangler.jsonc          Worker configuration (D1, R2, assets, cron, vars)
+wrangler.jsonc          Worker configuration (D1, assets, cron, vars)
 ```
 
 ## Documentation
@@ -116,13 +115,13 @@ wrangler.jsonc          Worker configuration (D1, R2, assets, cron, vars)
 npm test
 ```
 
-The suite runs the Worker in the real workerd runtime with real D1 and R2 bindings (through Miniflare) and a fake Discord HTTP server. It covers authentication and CSRF, the application lifecycle, permission levels, document generation and verification, Discord role sync/DMs/rate limits, expiry and reminders, the scheduled handler, admin settings, officer management, statistics and audit logging.
+The suite runs the Worker in the real workerd runtime with a real D1 binding (through Miniflare) and a fake Discord HTTP server. It covers authentication and CSRF, the application lifecycle, permission levels, document generation and verification, Discord role sync/DMs/rate limits, expiry and reminders, the scheduled handler, admin settings, officer management, statistics and audit logging.
 
 ## Configuration you must supply
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exact steps. In short:
 
-1. Cloudflare account; D1 database + R2 bucket created; their IDs put in `wrangler.jsonc`
+1. Cloudflare account; D1 database created; its ID put in `wrangler.jsonc`. Uploaded files are stored in D1 too, so you do not need R2 or a payment method.
 2. Discord application and bot. After the first deploy, open `/setup` and paste the Client ID, Client Secret, Bot Token and Server (guild) ID. You can change them later in **Admin → Settings → Discord and integrations**. Role IDs are set in **Admin → Settings → Discord role mappings**.
 3. The King account: leave the King Discord user ID empty and the first account that signs in becomes King, or enter your Discord user ID on `/setup` / in Settings.
 4. Optional: Cloudflare environment variables and secrets still work as a fallback for the Discord values. A value saved in the app takes priority.

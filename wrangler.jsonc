@@ -21,12 +21,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    {
-      "binding": "DOCUMENTS",
-      "bucket_name": "koe-immigration-documents"
-    }
-  ],
   "triggers": {
     "crons": ["0 * * * *"]
   },

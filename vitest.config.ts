@@ -2,7 +2,7 @@ import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 
-// Tests run inside the real workerd runtime with real D1 and R2 bindings (via Miniflare).
+// Tests run inside the real workerd runtime with a real D1 binding (via Miniflare).
 // Every test file gets a fresh, isolated storage directory. Migrations are read here
 // and applied in tests/setup.ts with applyD1Migrations().
 //

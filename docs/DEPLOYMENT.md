@@ -4,7 +4,7 @@ This guide assumes no prior Cloudflare or Discord bot experience. Do the steps i
 
 You need:
 
-- A **Cloudflare account** (free plan is enough: Workers, D1, R2 free tier)
+- A **Cloudflare account** (free plan is enough: Workers and D1)
 - A **Discord account** and a Discord server (guild) you manage
 - **Node.js 20+** installed
 - **Git** (optional, for GitHub)
@@ -37,13 +37,9 @@ The output contains a `database_id`. Copy it, open `wrangler.jsonc`, and replace
 
 with your ID. Keep the `binding: "DB"` and `database_name: "koe-immigration"` unchanged.
 
-## 3. Create the R2 bucket
+## 3. File storage
 
-```bash
-npx wrangler r2 bucket create koe-immigration-documents
-```
-
-If Cloudflare asks you to enable R2 first, open the Cloudflare dashboard → R2 → enable it (a payment method is required even for the free tier). The bucket name must match `wrangler.jsonc` (`koe-immigration-documents`, binding `DOCUMENTS`).
+Uploaded files are stored in D1 as binary chunks (table `file_chunks`, created by migration `0004_file_storage.sql`). You do not need Cloudflare R2 or a payment method.
 
 ## 4. Apply database migrations
 
@@ -177,7 +173,7 @@ The workflow in `.github/workflows/ci.yml` runs typecheck, tests and build on ev
 
 1. Either start with an empty local database and use the `/setup` page, or `cp .dev.vars.example .dev.vars` and fill in the optional Discord values there. Demo mode (`DEMO_MODE=true`) needs no Discord values at all.
 2. For local tests, keep the Discord redirect URL `http://localhost:8787/api/auth/callback` registered, or leave `APP_URL` unset so the Worker uses the request origin.
-3. If `wrangler.jsonc` already has real IDs, local D1/R2 use local emulated storage automatically. If you have not created real resources yet, put dummy values (`database_id: "local-dev"`) in `wrangler.jsonc` for local work only — never deploy with them.
+3. If `wrangler.jsonc` already has real IDs, local D1 uses local emulated storage automatically. If you have not created real resources yet, put dummy values (`database_id: "local-dev"`) in `wrangler.jsonc` for local work only — never deploy with them.
 4. Run:
 
 ```bash

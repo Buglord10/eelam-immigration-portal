@@ -7,7 +7,7 @@ import {
   isImmigrationCategory,
   type ServiceDef,
 } from './defaults';
-import { renderDocumentHtml, type DocumentPayload } from './documents';
+import type { DocumentPayload } from './documents';
 import { addDaysIso, addMonthsIso, ApiError, nowIso, randomToken } from './http';
 import { audit } from './audit';
 import { notify } from './notifications';
@@ -18,7 +18,7 @@ import {
   nextSequence,
   padNumber,
 } from './users';
-import type { AnswerRow, ApplicationRow, DocumentRow, ProfileRow, RecordRow, UserRow } from './types';
+import type { AnswerRow, ApplicationRow, ProfileRow, RecordRow, UserRow } from './types';
 import type { Env } from './env';
 
 export const OPEN_STATUSES = ['draft', 'submitted', 'under_review', 'additional_info_required'];
@@ -737,16 +737,8 @@ export async function decideApplication(env: Env, actor: SessionContext, app: Ap
 
   await env.DB.batch(statements);
 
-  // 3. Archive a rendered copy in R2 (non-fatal if it fails; the document is in D1).
-  try {
-    const docRow = (await env.DB.prepare(`SELECT * FROM documents WHERE id = ?`).bind(documentId).first<DocumentRow>())!;
-    const html = renderDocumentHtml(env, docRow);
-    const key = `documents/${verifyCode}.html`;
-    await env.DOCUMENTS.put(key, html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-    await env.DB.prepare(`UPDATE documents SET r2_key = ?, updated_at = ? WHERE id = ?`).bind(key, nowIso(), documentId).run();
-  } catch (error) {
-    console.error('Could not archive document in R2', error);
-  }
+  // 3. The document record in D1 is the official copy. The printable HTML is
+  //    rendered from it on demand, so no separate archived file is stored.
 
   await audit(env, {
     actorUserId: actor.user.id,

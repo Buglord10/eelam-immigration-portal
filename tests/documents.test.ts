@@ -47,12 +47,8 @@ describe('official documents, downloads and public verification', () => {
     expect(doc.expires_at).toBeNull();
     expect(doc.document_number).toMatch(/^KOE-CIT-\d{4}-\d{6}$/);
     expect(doc.verify_code).toMatch(/^[a-f0-9]{24}$/);
-    expect(doc.r2_key).toBe(`documents/${doc.verify_code}.html`);
-
-    // The rendered copy is archived in R2.
-    const archived = await env.DOCUMENTS.get(doc.r2_key);
-    expect(archived).not.toBeNull();
-    expect(await archived!.text()).toContain('Certificate of Citizenship');
+    // The D1 record is the official copy; the printable HTML is rendered on demand.
+    expect(doc.r2_key).toBeNull();
 
     // The owner downloads the official HTML document.
     const res = await applicant.get(`/api/documents/${doc.id}/download`);

@@ -93,7 +93,7 @@ Append-only timeline: `application_id`, `event_type`, `from_status`, `to_status`
 `application_id`, `author_user_id`, `kind` (`internal_note` \| `message` \| `info_request` \| `system`), `body`, `visible_to_applicant`, `created_at`. Internal notes have `visible_to_applicant = 0` and are filtered from applicant responses.
 
 ### `uploads`
-`id`, `application_id` (FK), `user_id` (FK), `question_key`, `filename`, `content_type`, `size`, `r2_key` (unique), `sha256`, `created_at`. Bytes live in R2, never in D1.
+`id`, `application_id` (FK), `user_id` (FK), `question_key`, `filename`, `content_type`, `size`, `r2_key` (unique storage key), `sha256`, `created_at`. File bytes live in D1 in `file_chunks` (`storage_key` = `uploads.r2_key`, `seq`, `data` BLOB), split into chunks below 1.5 MB so the portal does not need R2. The column name `r2_key` is kept for history.
 
 ### `visas`
 Every temporary residence permission ever issued. History rows are never deleted.
@@ -155,7 +155,7 @@ Issued official documents and their verification records.
 | `issued_at`, `expires_at` | |
 | `verify_code` (unique) | Random code used in the QR link `/verify/<code>` |
 | `payload` | JSON snapshot printed on the document |
-| `r2_key` | Archive path `documents/<verify_code>.html` in R2 |
+| `r2_key` | Always `NULL` (older rows may hold an unused archive path from when R2 was used) |
 | `created_at`, `updated_at` | |
 
 ### `discord_role_mappings`

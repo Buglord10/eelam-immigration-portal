@@ -419,8 +419,26 @@ describe('applications: drafts, submission, review, decisions', () => {
     const row = await env.DB.prepare(`SELECT * FROM uploads WHERE id = ?`).bind(uploadId).first<any>();
     expect(row.r2_key).toMatch(/^uploads\/[0-9a-f-]{36}\/[0-9a-f]{32}$/);
     expect(row.r2_key).not.toContain('evidence');
-    const object = await env.DOCUMENTS.get(row.r2_key);
-    expect(object).not.toBeNull();
+    // File bytes are stored in D1 as chunks.
+    const chunks = await env.DB.prepare(`SELECT COUNT(*) AS c, SUM(LENGTH(data)) AS total FROM file_chunks WHERE storage_key = ?`).bind(row.r2_key).first<{ c: number; total: number }>();
+    expect(chunks?.c).toBe(1);
+    expect(chunks?.total).toBe(row.size);
+
+    // A file larger than one chunk (1.5 MB) is split across rows and still downloads intact.
+    const large = new Uint8Array(2_200_000);
+    large.set([0x25, 0x50, 0x44, 0x46, 0x2d]);
+    const largeForm = new FormData();
+    largeForm.append('file', new File([large], 'large.pdf', { type: 'application/pdf' }));
+    const largeUpload = await applicant.postForm(`/api/applications/${draftId}/uploads`, largeForm);
+    expect(largeUpload.status).toBe(200);
+    const largeId = largeUpload.data.upload.id;
+    const largeRow = await env.DB.prepare(`SELECT * FROM uploads WHERE id = ?`).bind(largeId).first<any>();
+    const largeChunks = await env.DB.prepare(`SELECT COUNT(*) AS c, SUM(LENGTH(data)) AS total FROM file_chunks WHERE storage_key = ?`).bind(largeRow.r2_key).first<{ c: number; total: number }>();
+    expect(largeChunks?.c).toBe(2);
+    expect(largeChunks?.total).toBe(large.byteLength);
+    const largeDownload = await applicant.get(`/api/uploads/${largeId}`);
+    expect(largeDownload.status).toBe(200);
+    expect(largeDownload.text.startsWith('%PDF-')).toBe(true);
   });
 
   it('renders dynamic file questions from the configured form and validates the upload reference', async () => {

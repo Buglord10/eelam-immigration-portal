@@ -11,6 +11,7 @@ import { audit } from '../audit';
 import { getServices } from '../config';
 import { renderDocumentHtml } from '../documents';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES } from '../env';
+import { getFile, putFile } from '../storage';
 import type { Env } from '../env';
 import { ApiError, htmlResponse, nowIso, parseJson, randomToken, rateLimit } from '../http';
 import { buildApplicationDetail } from './shared';
@@ -326,7 +327,7 @@ export function registerApplicantRoutes(router: Router): void {
     return buildApplicationDetail(ctx.env, updated, { id: user.id, role_level: user.role_level }, false);
   });
 
-  // ------------------------------------------------------------------ Supporting uploads (R2)
+  // ------------------------------------------------------------------ Supporting uploads (stored in D1)
   router.post('/api/applications/:id/uploads', async (ctx) => {
     const { user } = await requireUser(ctx);
     await rateLimit(ctx.env, `upload:${user.id}`, 30, 600);
@@ -360,10 +361,7 @@ export function registerApplicantRoutes(router: Router): void {
     const id = crypto.randomUUID();
     const filename = sanitiseFilename(file.name || 'upload');
     const r2Key = `uploads/${app.id}/${randomToken(16)}`;
-    await ctx.env.DOCUMENTS.put(r2Key, bytes, {
-      httpMetadata: { contentType: file.type },
-      customMetadata: { upload_id: id, user_id: user.id, application_id: app.id },
-    });
+    await putFile(ctx.env, r2Key, bytes);
     await ctx.env.DB.prepare(
       `INSERT INTO uploads (id, user_id, application_id, r2_key, filename, content_type, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
@@ -386,9 +384,9 @@ export function registerApplicantRoutes(router: Router): void {
     if (!upload) throw new ApiError(404, 'not_found', 'File not found.');
     const isOwner = upload.user_id === user.id;
     if (!isOwner && user.role_level < 2) throw new ApiError(404, 'not_found', 'File not found.');
-    const object = await ctx.env.DOCUMENTS.get(upload.r2_key);
-    if (!object) throw new ApiError(404, 'not_found', 'File content is no longer available.');
-    return new Response(object.body, {
+    const bytes = await getFile(ctx.env, upload.r2_key);
+    if (!bytes) throw new ApiError(404, 'not_found', 'File content is no longer available.');
+    return new Response(bytes, {
       status: 200,
       headers: {
         'Content-Type': upload.content_type,
